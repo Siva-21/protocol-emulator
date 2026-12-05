@@ -13,3 +13,7 @@ tb/<block>/
   directory is for the blocks under `src/<block>/`.
 - Output (`sim_build/`, `results.xml`, waveforms) is git-ignored.
 - Makefile template and steps: [docs/WORKFLOWS.md](../../docs/WORKFLOWS.md#block-cocotb-test).
+
+| Testbench | Purpose | Status |
+|---|---|---|
+| [subcore/](subcore/README.md) | sub-core + pin layer + prescaler running protocol programs; checks protocol behaviour at the pads (not the one-block layout above) | folders and requirements; waiting for programs and assembler |
