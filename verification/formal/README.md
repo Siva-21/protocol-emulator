@@ -35,3 +35,4 @@ formal/fv_<block>/
 | Block | Folder | Status |
 |---|---|---|
 | host_link | [fv_host_link/](fv_host_link/README.md) | set up, testplan written, no properties yet |
+| sys_ctrl | [fv_sys_ctrl/](fv_sys_ctrl/README.md) | all 36 asserts proved; ÷4096 cover open (cover_long timeout) |
