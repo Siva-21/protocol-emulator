@@ -1,0 +1,276 @@
+# proto-asm: one assembler for the whole chip
+
+**Status:** approved by the owner 2026-12-16, except §3.6 (state numbering). The output file is defined in
+[image_format.md](image_format.md); this file covers everything in front of it: the
+source files, the command line, the checks and the error messages.
+
+Items marked **(proposed)** still need a yes from the owner; everything else is agreed.
+
+## 1. What it does
+
+One program assembles the sub-cores and the main core, checks that they fit together,
+and writes one Image file. It replaces the separate sub-core assembler, main-core
+assembler and packager of the verification requirements.
+
+```
+chip.s ──┐
+main.s ──┤   read and   ┌─> sub-core assembler ─┐   chip-wide   write
+uart.s ──┼─> include ──>│                       ├─> checks ───> Image ──> loader (later)
+i2c.s  ──┘   files      └─> main-core assembler ┘
+                 any error: report, write no file
+```
+
+Sub-cores are assembled before the main core, whatever their order in the source, so
+main-core code can use sub-core labels (§3.3).
+
+**Not its job:** resetting, starting or stopping cores. The loader does that over
+SPI and is designed later (§7).
+
+Build order is unchanged: sub-core support first, main core after it.
+
+## 2. Command line
+
+The tool is called `proto-asm` for now; its folder is `software/proto_asm/`.
+
+```
+proto-asm chip.s -o chip.bin                 whole chip
+proto-asm --core sc0 uart_tx.s -o uart.bin   one core, for testing
+proto-asm --dump chip.bin                    print an Image as text
+```
+
+| Rule |
+|---|
+| Both the whole chip and a single core can be assembled. |
+| `--core` takes `main` or `sc0`–`sc3`, the same names as `.core`. (It was `--sc 0` in our discussion; this form also covers the main core.) |
+| `-o -` writes to standard output, for the testbench. |
+| Exit code 0 on success. On any error: non-zero, and no output file is written. |
+
+## 3. Source files
+
+### 3.1 `.core` and `.include`
+
+```
+; chip.s
+.core main
+.include "main.s"
+
+.core sc0
+.include "uart_tx.s"
+
+.core sc2
+.include "i2c.s"
+```
+
+- `.core X`: everything up to the next `.core` belongs to core X.
+- `.include "file"`: the file's text is read as if it were written at that place.
+- Code may also be written directly under `.core`, so a whole chip fits in one file.
+- A file may list any subset of the cores. Cores not listed are not written.
+
+### 3.2 Rules
+
+| Rule |
+|---|
+| A core's own file never says which sub-core it runs on. Only `.core` or `--core` does. |
+| Cores are named `main`, `sc0`, `sc1`, `sc2`, `sc3`. |
+| Labels belong to their core: two cores may both have a label `IDLE`. |
+| `.core` is only allowed in the top file, so an included file cannot switch cores. |
+| An include path is relative to the file that contains the `.include`. |
+
+### 3.3 Sub-core labels in main-core code
+
+The main core may write `sc0.FERR` for the state number of label `FERR` on `sc0`. It
+needs this to recognise the error markers a sub-core sends. It only works
+when `sc0` is in the same run; with `--core main` alone it is an error that says so.
+
+### 3.4 The same program on two sub-cores
+
+A pin clash is an error; `chip.s` cannot override pins. So a file that names
+its pins can be used once per chip. To use a program twice, keep the `.out` line out of
+the shared file:
+
+```
+.core sc0
+.out O0 pin=uo2 mode=pp idle=1 init=SA
+.include "uart_tx_body.s"
+
+.core sc1
+.out O0 pin=uo3 mode=pp idle=1 init=SA
+.include "uart_tx_body.s"
+```
+
+This needs no extra feature: it is ordinary `.include`.
+
+### 3.5 Shared program memory (pairs)
+
+`sc0` can borrow program space from `sc1`, and `sc2` from `sc3`, with `.split 24` or
+`.split 32`. Both cores of a pair are in the same source, so the `--partner` option of the
+requirements is not needed: to test a pair, write a small file with those two cores.
+
+### 3.6 State numbers **(proposed)**
+
+A state's number is its position in the sub-core's program memory: state 5 is stored in
+row 5, and every jump to it stores the number 5. The assembler numbers states in the
+order they are written, starting at **0** and adding 1 for each new state, through
+includes as well.
+
+- **Why 0 and not 1:** normally the rows are 0 to 15. Starting at 1 would leave row 0 unused, so
+  only 15 states would fit. A sub-core also starts at state 0 after a reset, unless
+  `.entry` names another state.
+- **Exception:** when `sc0` uses `.split 24`, `sc1` only keeps rows 8 to 15, so its
+  program starts at 8, with `.base 8`. Same for `sc2` and `sc3`.
+- **The order matters for `DISP`** (the multi-way branch): its first target must have a number
+  divisible by 4 or 8. The assembler never reorders states to fix this. It reports an error
+  that says how far off the target is.
+- Programmers use labels, not numbers. The numbers appear in the listing, and in the error
+  markers a sub-core sends (§3.3).
+
+## 4. Checks
+
+All checks run before anything is written. The list will grow as we find more.
+
+### 4.1 Between cores
+
+| Check | Detail |
+|---|---|
+| Two outputs on one pin | Error, within one core or between cores. |
+| Too many cores | The chip has one main core and four sub-cores. Any other name, or a core defined twice, is an error. |
+| Borrowed program space | `.split` only on `sc0` or `sc2`. With `.split 32` on `sc0`, `sc1` must not be defined: it has no program space left. Same for `sc2` and `sc3`. |
+| `.tap` | Only on `sc0` or `sc2`. |
+
+Two cores *reading* the same pin is fine, and so is reading a pin another core drives.
+
+### 4.2 Size
+
+| Core | Limit |
+|---|---|
+| Sub-core, normally | 16 states |
+| `sc0` / `sc2` with `.split 24` | 24 states; the partner keeps 8 (states 8–15) |
+| `sc0` / `sc2` with `.split 32` | 32 states; the partner has none |
+| Main core | 512 words of program and data together |
+
+Every state line counts, even if two states do the same thing. Going over is an error at the first
+state that does not fit:
+
+```
+error[E0301]: too many states: `sc0` has 18, but only 16 fit
+  --> i2c.s:27:1
+   |
+27 | STOP : T2P ? STR : STOP | O0=1
+   | ^^^^ this is the 17th state
+   |
+   = help: remove 2 states, or add `.split 24` to borrow 8 rows from `sc1`
+```
+
+### 4.3 Pins
+
+| Check | Result |
+|---|---|
+| Output on `uo0` | Error: the chip uses it for the SPI link to the host. |
+| Output on `ui0`–`ui7` | Error: these pins are inputs only. |
+| Sub-core reading `ui0`–`ui2` | Warning: these are the host's SPI inputs. |
+| Open-drain or released output on a `uo` pin | Warning: `uo` pins cannot stop driving. |
+
+### 4.4 Inside one sub-core
+
+From the verification requirements (R-CHK-1, R-CHK-2) and the sub-core specification.
+
+| Check | Result |
+|---|---|
+| Unknown directive, condition, action or name | Error |
+| Undefined or duplicate label | Error |
+| More than one pin action, or more than two micro-ops, in a state | Error |
+| More than one of `SA.LOAD`, `SA.SKIP`, `CNT.LDF` in a state | Error |
+| `DISP` state with a condition, or target not aligned to 4 (width 2) or 8 (width 3) | Error |
+| Value out of range; `rld` larger than `per` | Error |
+| Shifter `n` not a multiple of `lanes`; SB `pin` plus `lanes` past the last input | Error |
+| Both outputs of a pair (O0/O1, O2/O3, O4/O5) on `aux=NPART` | Warning |
+
+### 4.5 What it cannot catch
+
+- The main core can change pins and reload sub-cores while running. The assembler does
+  not follow what main-core code does at run time.
+- Timing mistakes and protocol mistakes: those are for the testbench.
+
+## 5. Error messages (in the style of Rust)
+
+Every message says what is wrong, where, and how to fix it. Example, with `uart_tx.s`
+included for both `sc0` and `sc1`:
+
+```
+error[E0201]: pin `uo2` is driven by two sub-cores
+  --> uart_tx.s:1:13
+   |
+ 1 | .out O0 pin=uo2 mode=pp idle=1 init=SA
+   |             ^^^ `sc1` drives `uo2` here
+   |
+   = note: `sc0` already drives `uo2` (uart_tx.s:1, included from chip.s:5)
+   = note: for `sc1`, this file is included from chip.s:8
+   = help: give each sub-core its own pin; free output pins: uo1, uo3, uo4, uo5, ...
+```
+
+And a spelling mistake:
+
+```
+error[E0103]: unknown micro-op `SA.LAOD`
+  --> uart_tx.s:4:23
+   |
+ 4 | GO  : -> RUN | T1.GO, SA.LAOD
+   |                       ^^^^^^^ not a micro-op
+   |
+   = help: did you mean `SA.LOAD`?
+```
+
+| Rule |
+|---|
+| File, line and column, the source line, and a marker under the exact text. |
+| A `help` line whenever the tool can suggest a fix. |
+| The include path is shown when a file is used more than once. |
+| Each error has a fixed code (`E0201`). Tests check the code, so wording can improve without breaking them. |
+| One run reports every independent error it finds, not only the first. Chip-wide checks run only once every core assembles cleanly, so one mistake does not cause a list of false ones. |
+
+## 6. Effect on the Image format
+
+Applied to [image_format.md](image_format.md):
+
+| Item | Change | Why |
+|---|---|---|
+| `producer` | Becomes `content`: 1 = one core, 2 = whole chip | There is only one tool. |
+| `split` | One field per pair (`sc0`/`sc1` and `sc2`/`sc3`), using the reserved byte | A whole chip can have two different splits. |
+| `ctrl` kind and `sys` block | Removed | They only carried reset and start commands. |
+| Packager rows | Removed | The packager is part of this tool. |
+| JSON parser in C | No longer needed | Sub-core labels are already in memory when the main core is assembled. |
+
+## 7. What the loader must do (later)
+
+Recorded here because the assembler leaves it out on purpose:
+
+1. Make sure all cores are halted, then write the program and configuration sections.
+2. Soft-reset each loaded sub-core.
+3. Write the pin sections. The pin-layer specification wants pins connected after the
+   soft reset, so the loader must split the Image at this point.
+4. Start the cores.
+
+The loader needs a way to know which cores to start. The section table tells it which
+ones were loaded. An Image does not clear cores or pins it does not mention, so the
+loader should reset the chip before loading a new program.
+
+## 8. Changes from the verification requirements
+
+In addition to [image_format.md §12](image_format.md#12-changes-from-the-verification-requirements);
+the verification owner should agree to these too.
+
+| Requirement | Was | Now |
+|---|---|---|
+| R-PKG-1 to R-PKG-4 | A separate packager | Part of the assembler |
+| R-IMG-6, R-PKG-1, R-PKG-2 | The chip load file contains SOFT_RESET and start writes | The loader does both (§7) |
+| R-API-2, R-PAIR-1 | `--sc n`, `--partner` | `--core`, and a file with both cores of the pair |
+| R-MC-3 | Main-core assembler imports Image metadata | `sc0.LABEL` in the same run |
+
+## 9. Open points
+
+- State numbering from 0 (§3.6).
+- Main-core directives. The architecture defines the instructions but no way to place
+  data or name constants. To be designed before main-core work starts.
+- `name=` on `.out` and `.evu`, so tests can find a pin by name (requirement R-IN-3).
+- Input filters: the pin-layer specification says the assembler corrects timings for
+  them, but the syntax has no filter directive.
