@@ -1,0 +1,10 @@
+error[E0401]: a state can only have one pin action
+  --> E0401_two_pin_actions.s:1:18
+   |
+ 1 | A : -> A | O0=1, O1^
+   |                  ^^^ second pin action
+   |
+   = note: the first one is `O0=1`
+   = help: move one of them to another state
+
+`E0401_two_pin_actions.s` was not assembled: 1 error

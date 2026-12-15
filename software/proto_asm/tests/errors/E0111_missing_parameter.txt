@@ -1,0 +1,33 @@
+error[E0111]: `T1` needs `per=`
+  --> E0111_missing_parameter.s:1:6
+   |
+ 1 | .tmr T1 rld=1
+   |      ^^
+   |
+   = help: a period lasts `per` + 1 clocks
+
+error[E0111]: `SA` needs `n=`
+  --> E0111_missing_parameter.s:2:6
+   |
+ 2 | .shf SA ev=T1P
+   |      ^^
+   |
+   = help: `n` is the number of bits in a word, 1 to 16
+
+error[E0111]: `SB` needs `pin=`
+  --> E0111_missing_parameter.s:3:6
+   |
+ 3 | .shf SB n=8
+   |      ^^
+   |
+   = help: name the input pin to sample, e.g. `pin=ui3`
+
+error[E0111]: `E0` needs `pin=`
+  --> E0111_missing_parameter.s:4:6
+   |
+ 4 | .evu E0 edge=fall
+   |      ^^
+   |
+   = help: name the input pin to watch, e.g. `pin=ui3`
+
+`E0111_missing_parameter.s` was not assembled: 4 errors

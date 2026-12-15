@@ -1,0 +1,16 @@
+warning[W0201]: `uo2` cannot stop driving
+  --> W0201_uo_release.s:1:22
+   |
+ 1 | .out O0 pin=uo2 mode=od
+   |                      ^^ has no effect on a `uo` pin
+   |
+   = help: use one of uio0 to uio7 for an output that must be released
+
+warning[W0201]: `uo3` cannot stop driving
+  --> W0201_uo_release.s:2:22
+   |
+ 2 | .out O1 pin=uo3 init=Z
+   |                      ^ has no effect on a `uo` pin
+   |
+   = help: use one of uio0 to uio7 for an output that must be released
+

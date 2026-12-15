@@ -1,0 +1,9 @@
+error[E0406]: not enough input pins for 4 lanes
+  --> E0406_sb_pins.s:1:25
+   |
+ 1 | .shf SB n=8 lanes=4 pin=uio6
+   |                         ^^^^ only 2 inputs from here on
+   |
+   = help: with 4 lanes the first pin can be at most `uio4`
+
+`E0406_sb_pins.s` was not assembled: 1 error

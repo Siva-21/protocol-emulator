@@ -1,0 +1,17 @@
+error[E0107]: `T1` has no parameter `pre`
+  --> E0107_unknown_parameter.s:1:9
+   |
+ 1 | .tmr T1 pre=433
+   |         ^^^
+   |
+   = help: did you mean `per`?
+
+error[E0107]: `T2` has no parameter `frac`
+  --> E0107_unknown_parameter.s:2:15
+   |
+ 2 | .tmr T2 per=3 frac=1
+   |               ^^^^
+   |
+   = help: use one of: per, cmp, rld, psc, rst, oneshot, gate
+
+`E0107_unknown_parameter.s` was not assembled: 2 errors

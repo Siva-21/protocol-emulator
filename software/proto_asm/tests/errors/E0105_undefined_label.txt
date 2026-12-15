@@ -1,0 +1,33 @@
+error[E0105]: there is no state called `STOP`
+  --> E0105_undefined_label.s:2:15
+   |
+ 2 | START : T1P ? STOP : STRT
+   |               ^^^^
+   |
+   = help: add a line starting with `STOP :`
+
+error[E0105]: there is no state called `STRT`
+  --> E0105_undefined_label.s:2:22
+   |
+ 2 | START : T1P ? STOP : STRT
+   |                      ^^^^
+   |
+   = help: did you mean `START`?
+
+error[E0105]: there is no state called `NOWHERE`
+  --> E0105_undefined_label.s:3:11
+   |
+ 3 | WAIT : -> NOWHERE
+   |           ^^^^^^^
+   |
+   = help: add a line starting with `NOWHERE :`
+
+error[E0105]: there is no state called `STRAT`
+  --> E0105_undefined_label.s:1:8
+   |
+ 1 | .entry STRAT
+   |        ^^^^^
+   |
+   = help: did you mean `START`?
+
+`E0105_undefined_label.s` was not assembled: 4 errors

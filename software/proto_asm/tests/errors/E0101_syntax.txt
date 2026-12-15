@@ -1,0 +1,77 @@
+error[E0101]: expected `:` after the label, found `->`
+  --> E0101_syntax.s:1:3
+   |
+ 1 | A -> A
+   |   ^^
+   |
+   = help: a state looks like `RUN : T1P ? NEXT : RUN | T1.GO`
+
+error[E0101]: expected `:` and the label to go to if the condition is false, found `B`
+  --> E0101_syntax.s:2:13
+   |
+ 2 | B : T1P ? A B
+   |             ^
+
+error[E0101]: expected `?` after the condition, found `A`
+  --> E0101_syntax.s:3:9
+   |
+ 3 | C : T1P A : B
+   |         ^
+
+error[E0101]: expected `|` before the actions, found `T1.GO`
+  --> E0101_syntax.s:4:10
+   |
+ 4 | D : -> A T1.GO
+   |          ^^^^^
+
+error[E0101]: expected an action, found the end of the line
+  --> E0101_syntax.s:5:11
+   |
+ 5 | F : -> A |
+   |           ^
+
+error[E0101]: expected an action, found the end of the line
+  --> E0101_syntax.s:6:18
+   |
+ 6 | G : -> A | T1.GO,
+   |                  ^
+
+error[E0101]: `1ST` is not a valid label
+  --> E0101_syntax.s:7:1
+   |
+ 7 | 1ST : -> A
+   | ^^^
+   |
+   = help: a label starts with a letter or `_` and has only letters, digits and `_`
+
+error[E0101]: expected a value after `=`, found the end of the line
+  --> E0101_syntax.s:8:15
+   |
+ 8 | H : -> A | O0=
+   |               ^
+
+error[E0101]: expected `=` after the parameter name, found the end of the line
+  --> E0101_syntax.s:9:12
+   |
+ 9 | .tmr T1 per
+   |            ^
+
+error[E0101]: expected the end of the line, found `B`
+  --> E0101_syntax.s:10:10
+   |
+10 | .entry A B
+   |          ^
+
+error[E0101]: expected a label or a directive, found `*`
+  --> E0101_syntax.s:11:1
+   |
+11 | * : -> A
+   | ^
+
+error[E0101]: expected the label to jump to, found `µ`
+  --> E0101_syntax.s:12:8
+   |
+12 | I : -> µ
+   |        ^^
+
+`E0101_syntax.s` was not assembled: 12 errors
