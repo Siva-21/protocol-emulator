@@ -37,3 +37,4 @@ formal/fv_<block>/
 | host_link | [fv_host_link/](fv_host_link/README.md) | all 24 asserts proved, all 15 covers reached |
 | sysbus | [fv_sysbus/](fv_sysbus/README.md) | all 29 asserts proved |
 | pin_layer | [fv_pin_layer/](fv_pin_layer/README.md) | all 23 asserts proved, all 32 covers reached |
+| sys_ctrl | [fv_sys_ctrl/](fv_sys_ctrl/README.md) | all 36 asserts proved; ÷4096 cover open (cover_long timeout) |
