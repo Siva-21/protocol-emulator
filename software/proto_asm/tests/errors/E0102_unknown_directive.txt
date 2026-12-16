@@ -1,0 +1,17 @@
+error[E0102]: unknown directive `.timr`
+  --> E0102_unknown_directive.s:1:1
+   |
+ 1 | .timr T1 per=3
+   | ^^^^^
+   |
+   = help: did you mean `.tmr`?
+
+error[E0102]: unknown directive `.frobnicate`
+  --> E0102_unknown_directive.s:2:1
+   |
+ 2 | .frobnicate
+   | ^^^^^^^^^^^
+   |
+   = help: use one of: .out, .evu, .tmr, .shf, .entry, .cnt, .match, .pre, .ext, .disp, .pat, .tap, .sbit, .split, .base, .core, .include
+
+`E0102_unknown_directive.s` was not assembled: 2 errors

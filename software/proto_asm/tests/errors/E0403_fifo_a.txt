@@ -1,0 +1,10 @@
+error[E0403]: `SA.LOAD` and `CNT.LDF` cannot be in the same state
+  --> E0403_fifo_a.s:1:21
+   |
+ 1 | A : -> A | SA.LOAD, CNT.LDF
+   |                     ^^^^^^^ also takes a word from FIFO A
+   |
+   = note: only one word can be taken from FIFO A per clock
+   = help: move one of them to another state
+
+`E0403_fifo_a.s` was not assembled: 1 error

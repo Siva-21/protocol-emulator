@@ -1,0 +1,25 @@
+error[E0103]: unknown action `SA.LAOD`
+  --> E0103_unknown_action.s:4:23
+   |
+ 4 | GO  : -> RUN | T1.GO, SA.LAOD
+   |                       ^^^^^^^
+   |
+   = help: did you mean `SA.LOAD`?
+
+error[E0103]: there is no output `O7`
+  --> E0103_unknown_action.s:5:16
+   |
+ 5 | RUN : -> RUN | O7=1
+   |                ^^
+   |
+   = help: the outputs are O0 to O5
+
+error[E0103]: unknown action `BLINK`
+  --> E0103_unknown_action.s:6:16
+   |
+ 6 | X   : -> RUN | BLINK
+   |                ^^^^^
+   |
+   = help: an action is a pin action such as `O0=1`, or a micro-op such as `T1.GO`
+
+`E0103_unknown_action.s` was not assembled: 3 errors

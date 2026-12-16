@@ -1,0 +1,16 @@
+warning[W0202]: `ui0` is an input of the host's SPI link
+  --> W0202_host_input.s:1:13
+   |
+ 1 | .evu E0 pin=ui0 edge=fall
+   |             ^^^ this reads the host's signal
+   |
+   = help: protocol inputs are ui3 to ui7 and uio0 to uio7
+
+warning[W0202]: `ui2` is an input of the host's SPI link
+  --> W0202_host_input.s:2:5
+   |
+ 2 | A : ui2 ? A : A
+   |     ^^^ this reads the host's signal
+   |
+   = help: protocol inputs are ui3 to ui7 and uio0 to uio7
+

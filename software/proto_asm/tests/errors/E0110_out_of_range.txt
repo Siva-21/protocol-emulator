@@ -1,0 +1,37 @@
+error[E0110]: `per` is out of range
+  --> E0110_out_of_range.s:1:13
+   |
+ 1 | .tmr T1 per=65536
+   |             ^^^^^ must be 0 to 65535
+
+error[E0110]: `rld` is out of range
+  --> E0110_out_of_range.s:2:20
+   |
+ 2 | .tmr T2 per=10 rld=16
+   |                    ^^ must be 0 to 15
+
+error[E0110]: `n` is out of range
+  --> E0110_out_of_range.s:3:11
+   |
+ 3 | .shf SA n=17
+   |           ^^ must be 1 to 16
+
+error[E0110]: `n` is out of range
+  --> E0110_out_of_range.s:4:11
+   |
+ 4 | .shf SB n=0 pin=ui3
+   |           ^ must be 1 to 16
+
+error[E0110]: `level` is out of range
+  --> E0110_out_of_range.s:5:26
+   |
+ 5 | .evu E0 pin=ui3 qual=ui4:2
+   |                          ^ must be 0 to 1
+
+error[E0110]: `lane` is out of range
+  --> E0110_out_of_range.s:6:14
+   |
+ 6 | .out O0 lane=99999999999999999999999999
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^ must be 0 to 7
+
+`E0110_out_of_range.s` was not assembled: 6 errors

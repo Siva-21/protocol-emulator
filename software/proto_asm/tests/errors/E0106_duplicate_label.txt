@@ -1,0 +1,10 @@
+error[E0106]: label `RUN` is used twice
+  --> E0106_duplicate_label.s:2:1
+   |
+ 2 | RUN : -> RUN
+   | ^^^
+   |
+   = note: it is first used on line 1
+   = help: every state needs its own label
+
+`E0106_duplicate_label.s` was not assembled: 1 error

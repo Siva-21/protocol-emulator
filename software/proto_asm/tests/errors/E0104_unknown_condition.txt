@@ -1,0 +1,25 @@
+error[E0104]: unknown condition `TP1`
+  --> E0104_unknown_condition.s:1:5
+   |
+ 1 | A : TP1 ? A : A
+   |     ^^^
+   |
+   = help: did you mean `T1P`?
+
+error[E0104]: unknown condition `ui9`
+  --> E0104_unknown_condition.s:2:5
+   |
+ 2 | B : ui9 ? A : B
+   |     ^^^
+   |
+   = help: did you mean `ui0`?
+
+error[E0104]: unknown condition `BANANA`
+  --> E0104_unknown_condition.s:3:5
+   |
+ 3 | C : BANANA ? A : B
+   |     ^^^^^^
+   |
+   = help: use one of: E0, E1, E2, E3, T1P, T1C, T2P, T2C, SAD, SBD, CNT0, SBIT, MATCH, TXNE, TXTAG, EXT, ui0, ui1, ui2, ui3, ui4, ui5, ui6, ui7, uio0, uio1, uio2, uio3, uio4, uio5, uio6, uio7
+
+`E0104_unknown_condition.s` was not assembled: 3 errors
