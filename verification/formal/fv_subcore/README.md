@@ -5,9 +5,12 @@ Formal (SymbiYosys) proofs for `subcore` in `src/sc_pair/` (one sub-core of a pa
 shifters, FIFO A / B, output stage). Spec:
 `docs/Implementation_spec/Subcore_Implementation_Specification.pdf` (v1.0, 15 Nov 2026).
 
-**Status (2026-11-29, RTL `e811967`):** properties coded from the approved testplan
-([testplan/subcore_fv_testplan.md](testplan/subcore_fv_testplan.md)): 184 asserts,
-35 assumes, 74 covers. Elaborated for IS_MASTER = 1 and 0; not run yet.
+**Status (2026-12-15, RTL `e811967`): work in progress.** Properties coded from the approved
+testplan ([testplan/subcore_fv_testplan.md](testplan/subcore_fv_testplan.md)): 184 asserts,
+35 assumes, 74 covers. Elaborated for IS_MASTER = 1 and 0. Runs not complete: bmc fails
+and the proofs time out. Issues so far:
+[q_o_toggles_b4_soft_rst](issues/q_o_toggles_b4_soft_rst/notes.md),
+[partner_step_runs_in_32_0](issues/partner_step_runs_in_32_0/notes.md), both open.
 
 - 3101 (mirror of 2401 of fv_sysbus) has no code: the other targets' selects are not ports here.
 - SPLIT is never 3 (assumptions 3111 / 3510): SPLIT = 3 is not defined by any spec.

@@ -60,8 +60,8 @@
 | `docs/Implementation_spec/Subcore_Implementation_Specification.pdf` ("Subcore spec") | v1.0, 15 Nov 2026 | §3 run/halt strobes, ticks and status outputs; §4.15 reset values; D-SC-13 |
 | `docs/Implementation_spec/Pin_layer_Implementation_Specification.pdf` ("Pin_layer spec") | v1.0, 15 Nov 2026 | §3 irq_i (pad source 2) |
 | `verification/formal/fv_sysbus/testplan/sysbus_fv_testplan.md`, `src/fv_sysbus_targets_if.sv` | `main` @ `4de4329` | sys_ctrl interface properties mirrored here (2401, 2402) |
-| `verification/formal/fv_subcore/testplan/subcore_fv_testplan.md`, `src/fv_subcore_sys_ctrl_if.sv` | branch `verif/subcore` @ `8564e65`, uncommitted working copy | sys_ctrl interface properties mirrored here (3201..3212) |
-| `verification/formal/fv_pin_layer/testplan/pin_layer_fv_testplan.md`, `src/fv_pin_layer_sys_ctrl_if.sv` | branch `verif/pin-layer` @ `4de4329`, uncommitted working copy | sys_ctrl interface property mirrored here (4501) |
+| `verification/formal/fv_subcore/testplan/subcore_fv_testplan.md`, `src/fv_subcore_sys_ctrl_if.sv` | branch `verif/subcore`: uncommitted working copy on `8564e65` when read; committed since in `c7ee18c` (work in progress) | sys_ctrl interface properties mirrored here (3201..3212) |
+| `verification/formal/fv_pin_layer/testplan/pin_layer_fv_testplan.md`, `src/fv_pin_layer_sys_ctrl_if.sv` | branch `verif/pin-layer`: uncommitted working copy on `4de4329` when read; now on `main` @ `e3efb84` (#10) | sys_ctrl interface property mirrored here (4501) |
 | `docs/WORKFLOWS.md` "Formal with sby", `verification/formal/README.md` | repo | sby flow |
 | RTL | commit `e81196776fd45246e4e7feda534a935c4fe9a68a` (2026-11-17, "host_link, sys_ctrl, main_ss RTL 0.1v (#4)") | `src/sys_ctrl/sys_ctrl.f` and the port list of `sys_ctrl` only |
 
