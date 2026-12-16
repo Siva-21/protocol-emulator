@@ -16,4 +16,4 @@ tb/<block>/
 
 | Testbench | Purpose | Status |
 |---|---|---|
-| [subcore/](subcore/README.md) | sub-core + pin layer + prescaler running protocol programs; checks protocol behaviour at the pads (not the one-block layout above) | folders and requirements; waiting for programs and assembler |
+| [subcore/](subcore/README.md) | sub-core + pin layer + prescaler running protocol programs; checks protocol behaviour at the pads (not the one-block layout above) | folders and program contracts; assembler available, environment not built yet |

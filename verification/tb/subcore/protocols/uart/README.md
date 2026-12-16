@@ -6,12 +6,14 @@ architecture 1.0 §7.1 (TX, 2 states) and §7.2 (RX 8N1, 8 states). The checkers
 written from the UART frame definition (idle high; start bit 0; data LSB first;
 optional parity; stop bits 1), not from the programs.
 
-**Status (2026-11-30):** contract written; programs, monitor, driver and tests not yet.
+**Status (2026-12-16):** contract written; example programs
+`software/proto_asm/examples/uart_tx.s` and `uart_rx.s` (the §7 programs, without the
+U-1 header yet); monitor, driver and tests not yet.
 
-Programs are assembled with the sub-core assembler
-([toolchain requirements](../../../../requirements/assembler_requirements.md));
-"metadata" below means the symbols, pins and decoded configuration in the metadata
-of its Image (R-META).
+Programs are assembled with `proto-asm --core scN`
+([design](../../../../../software/docs/assembler_design.md)); "metadata" below means
+the `symbols`, `pins` and `config` keys of the Image metadata
+([image format](../../../../../software/docs/image_format.md) §7).
 
 ## 1. Every program
 
