@@ -1,0 +1,77 @@
+# fv_sys_ctrl.sby: SymbiYosys job for sys_ctrl (src/sys_ctrl/, files of sys_ctrl.f).
+# Testplan: ../testplan/sys_ctrl_fv_testplan.md
+#
+# Run from ../run/ (sby resolves [files] against the current directory):
+#   cd verification/formal/fv_sys_ctrl/run
+#   sby -f --prefix fv_sys_ctrl ../src/fv_sys_ctrl.sby [task ...]
+# Work folders: run/fv_sys_ctrl_<task>/ (git-ignored).
+#
+# One clock, no clock gates, no latches (Impl spec §3, §8): no multiclock, one
+# solver step per clk period. Step 0 is the reset clock (5002), step 1 the first
+# clock after reset release (prescaler count 0, no tick).
+#
+# Tasks:
+#   prove        unbounded proof of all asserts (abc pdr, --keep-going: one trace per
+#                failing assert, engine_0/trace_<n>.vcd); stopped after 2 hours
+#   prove_no_sc  as prove, without the sub-core status reset assumptions 5308-5312
+#                (testplan: candidates to drop): checks that no assert depends on them
+#   bmc          bounded check, quick counterexamples near reset (smtbmc bitwuzla),
+#                40 clocks: covers /16 periods only; /256 and /4096 by prove
+#   cover        reach every cover except cov_5306_* (engine_0/trace<n>.vcd);
+#                depth 260: the deepest is cov_5305_first_tick256 at step
+#                1 + 256 = 257 (needs depth >= 258); stopped after 2 hours
+#   cover_long   cov_5306_* only, no asserts: the first natural /4096 tick is at step
+#                1 + 4096 = 4097 (needs depth >= 4098), depth 4100; stopped after
+#                2 hours
+
+[tasks]
+prove
+prove_no_sc  prove  no_sc
+bmc
+cover
+cover_long   cl
+
+[options]
+prove: mode prove
+prove: timeout 7200
+bmc:   mode bmc
+bmc:   depth 40
+bmc:   timeout 7200
+cover: mode cover
+cover: depth 260
+cover: timeout 7200
+cl:    mode cover
+cl:    depth 4100
+cl:    timeout 7200
+
+[engines]
+prove: abc --keep-going pdr
+bmc:   smtbmc bitwuzla
+cover: smtbmc bitwuzla
+cl:    smtbmc bitwuzla
+
+[script]
+# RTL in sys_ctrl.f order, then the property files
+read_slang sys_ctrl_psc.sv sys_ctrl_ctrl.sv sys_ctrl_rd.sv sys_ctrl.sv fv_sys_ctrl_sysbus_if.sv fv_sys_ctrl_main_ss_if.sv fv_sys_ctrl_subcore_if.sv fv_sys_ctrl_pin_layer_if.sv fv_sys_ctrl_e2e.sv fv_sys_ctrl.sv --top sys_ctrl
+prep -top sys_ctrl
+# Sub-core status reset assumptions 5308-5312 removed (testplan: candidates to drop)
+no_sc: chformal -assume -remove c:*asm_530[89]* c:*asm_531[012]*
+# cover: the /4096 cover is left to cover_long
+cover: chformal -cover -remove c:*cov_5306*
+# cover_long: only the /4096 cover, no asserts (checked by prove / bmc)
+cl: chformal -cover -remove c:*cov_* c:*cov_5306* %d
+cl: chformal -assert -remove c:*ast_*
+
+[files]
+# RTL from src/sys_ctrl/sys_ctrl.f, relative to run/
+../../../../src/sys_ctrl/sys_ctrl_psc.sv
+../../../../src/sys_ctrl/sys_ctrl_ctrl.sv
+../../../../src/sys_ctrl/sys_ctrl_rd.sv
+../../../../src/sys_ctrl/sys_ctrl.sv
+# property files
+../src/fv_sys_ctrl_sysbus_if.sv
+../src/fv_sys_ctrl_main_ss_if.sv
+../src/fv_sys_ctrl_subcore_if.sv
+../src/fv_sys_ctrl_pin_layer_if.sv
+../src/fv_sys_ctrl_e2e.sv
+../src/fv_sys_ctrl.sv
