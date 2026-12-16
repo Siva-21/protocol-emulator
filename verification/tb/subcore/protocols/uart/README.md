@@ -6,9 +6,9 @@ architecture 1.0 §7.1 (TX, 2 states) and §7.2 (RX 8N1, 8 states). The checkers
 written from the UART frame definition (idle high; start bit 0; data LSB first;
 optional parity; stop bits 1), not from the programs.
 
-**Status (2026-12-16):** contract written; example programs
-`software/proto_asm/examples/uart_tx.s` and `uart_rx.s` (the §7 programs, without the
-U-1 header yet); monitor, driver and tests not yet.
+**Status (2026-12-16):** tests running on `software/proto_asm/examples/uart_tx.s` and
+`uart_rx.s` (the §7 programs, without the U-1 header yet). TX passes on every seed so
+far. RX fails on some seeds because of [F-1](#5-findings).
 
 Programs are assembled with `proto-asm --core scN`
 ([design](../../../../../software/docs/assembler_design.md)); "metadata" below means
@@ -87,7 +87,39 @@ that FIFO B (depth 2) never overflows except in a test that wants it to.
 **Randomized per seed:** data, number of frames, baud error, idle gaps, glitch
 lengths and positions, jitter, framing errors and breaks.
 
-## 4. Open points for the software owner
+## 4. Tests and coverage
+
+Files: `uart.py` (frames, `Monitor`, `Driver`), `uart_sva.sv` (TX-1, TX-2 below),
+`test_uart.py` (tests and program lists). How to run: [tb/subcore](../../README.md#run).
+
+| Test | Variants | Per seed | Checks |
+|---|---|---|---|
+| `test_uart_tx` | program × `sc0`/`sc1` × feed `burst` (FIFO A kept full), `slow` (FIFO A runs empty before every frame), `mixed` | frame format from those that fit `SA_CFG.N` (for N = 10: 8N1, 7E1, 7O1, 7N2 …), 8–60 frames, data with corners, idle before the first frame | UT-C1 to UT-C6 |
+| `test_uart_rx` | program × `sc0`/`sc1` × stimulus `clean` (good frames only), `errors` (mixed in: stop bit 0, glitches, long low pulses, breaks) | baud error −2.5 %, +2.5 % or in between; jitter 0–0.08 bit; gaps back-to-back / short / long; 15–40 items | UR-C1 to UR-C7 |
+
+| Check | How |
+|---|---|
+| frame content, order, none lost or extra | `Scoreboard`: TX pushed words vs frames decoded at the pad; RX driven frames vs FIFO B pops `(word, tag)` |
+| start / parity / stop bits (TX) | `Format.parse` on every decoded frame |
+| bit timing (TX) | SVA **TX-1**: the line changes only at bit boundaries, `T1_PER + 1` clocks apart from the start edge (skipped if `T1_FRAC` ≠ 0) |
+| idle high (TX) | SVA **TX-2**: while idle and after the stop bit the line is 1, except a start edge; and the pad is 1 right after load |
+| no gap in a burst (TX, UT-C5) | start-to-start time of back-to-back frames = frame length, to the clock |
+| no other pad moves; RX drives nothing | `pads_sva` PAD-2 (pads not in the program's `pins` stay released) |
+| FIFO overflow | `STATUS.FA_OVR` / `FB_OVR` clear at the end (`tb.finish`) |
+
+Coverage points (merged by `scripts/run_seeds.py`): TX `format`, `feed`, `core`,
+`data`. RX `kind`, `baud_err`, `jitter`, `gap`, `data`, `core`.
+
+**Not covered yet:** a FIFO B overflow test (UR-C7 "unless the test wants it"), TX with
+`T1_FRAC` ≠ 0 (no program uses it), RX formats other than 8N1 (open point below).
+
+## 5. Findings
+
+| ID | Found | What | Owner |
+|---|---|---|---|
+| F-1 | 2026-12-16, `make SEED=1441143875 TEST='test_uart_rx/prog=uart_rx/core=sc1/stimulus=clean'` | RX frame decoded one bit late: `0x8C` sent, `0x18` received (= start bit, d0–d6). T1 keeps running after a frame. When the next frame's `VAL → DATA` (`T1.GO`, `SB.ARM`) falls in the clock where the old T1 count reaches `T1_PER`, the registered T1P event reaches SB one clock later, after SB is armed, and SB counts it as a sample. About 1 frame in 434. Over 40 seeds: 151/160 RX runs pass, all 9 failures one bit late. A copy of the program with `T1.STOP` in `IDLE` (not committed; `OK`/`FERR` have no free micro-op slot) passes 160/160 on the same kind of run. Fix in the program, or in the RTL/spec (a `GO` drops a period match of the same clock). | software owner / sub-core owner |
+
+## 6. Open points for the software owner
 
 - RX formats beyond 8N1 (other data widths, parity, 2 stop bits): one program with
   configuration changes, or separate programs?
