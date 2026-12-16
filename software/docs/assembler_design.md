@@ -1,10 +1,8 @@
 # proto-asm: one assembler for the whole chip
 
-**Status:** approved by the owner 2026-12-16, except §3.6 (state numbering). The output file is defined in
+**Status:** approved by the owner 2026-12-16. The output file is defined in
 [image_format.md](image_format.md); this file covers everything in front of it: the
 source files, the command line, the checks and the error messages.
-
-Items marked **(proposed)** still need a yes from the owner; everything else is agreed.
 
 ## 1. What it does
 
@@ -106,7 +104,7 @@ This needs no extra feature: it is ordinary `.include`.
 `.split 32`. Both cores of a pair are in the same source, so the `--partner` option of the
 requirements is not needed: to test a pair, write a small file with those two cores.
 
-### 3.6 State numbers **(proposed)**
+### 3.6 State numbers
 
 A state's number is its position in the sub-core's program memory: state 5 is stored in
 row 5, and every jump to it stores the number 5. The assembler numbers states in the
@@ -268,7 +266,6 @@ the verification owner should agree to these too.
 
 ## 9. Open points
 
-- State numbering from 0 (§3.6).
 - Main-core directives. The architecture defines the instructions but no way to place
   data or name constants. To be designed before main-core work starts.
 - `name=` on `.out` and `.evu`, so tests can find a pin by name (requirement R-IN-3).
