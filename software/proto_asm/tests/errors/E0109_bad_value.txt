@@ -1,0 +1,49 @@
+error[E0109]: `43x` is not a number
+  --> E0109_bad_value.s:1:13
+   |
+ 1 | .tmr T1 per=43x
+   |             ^^^
+   |
+   = help: write a decimal number such as 433, or a hexadecimal one such as 0x1B1
+
+error[E0109]: `lbs` is not a value for `order`
+  --> E0109_bad_value.s:2:19
+   |
+ 2 | .shf SA n=8 order=lbs
+   |                   ^^^
+   |
+   = help: did you mean `lsb`?
+
+error[E0109]: `uo9` is not an output pin
+  --> E0109_bad_value.s:3:13
+   |
+ 3 | .out O0 pin=uo9
+   |             ^^^
+   |
+   = help: output pins are uo1 to uo7 and uio0 to uio7
+
+error[E0109]: `uo3` is not an input pin
+  --> E0109_bad_value.s:4:13
+   |
+ 4 | .evu E0 pin=uo3
+   |             ^^^
+   |
+   = help: protocol inputs are ui3 to ui7 and uio0 to uio7
+
+error[E0109]: `.evu` has no `E7`
+  --> E0109_bad_value.s:5:6
+   |
+ 5 | .evu E7 pin=ui3
+   |      ^^
+   |
+   = help: use one of: E0, E1, E2, E3
+
+error[E0109]: `2` is not a value for `O0`
+  --> E0109_bad_value.s:6:15
+   |
+ 6 | A : -> A | O0=2
+   |               ^
+   |
+   = help: use one of: 0, 1, Z, SA, AUX, IDLE
+
+`E0109_bad_value.s` was not assembled: 6 errors

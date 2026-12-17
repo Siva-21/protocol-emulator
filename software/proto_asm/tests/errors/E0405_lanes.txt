@@ -1,0 +1,9 @@
+error[E0405]: `n` must be a multiple of `lanes`
+  --> E0405_lanes.s:1:11
+   |
+ 1 | .shf SA n=9 lanes=2
+   |           ^ 9 is not a multiple of 2
+   |
+   = note: the shifter moves 2 bits at a time
+
+`E0405_lanes.s` was not assembled: 1 error

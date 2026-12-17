@@ -1,0 +1,9 @@
+error[E0404]: `rld` is larger than `per`
+  --> E0404_rld_above_per.s:1:19
+   |
+ 1 | .tmr T1 per=3 rld=4
+   |                   ^ must be at most 3
+   |
+   = note: the timer starts at `rld` and counts up to `per`, so it would miss its end
+
+`E0404_rld_above_per.s` was not assembled: 1 error

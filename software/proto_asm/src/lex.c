@@ -1,0 +1,48 @@
+#include "lex.h"
+
+#include <string.h>
+
+static bool is_word(char c)
+{
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+           c == '_' || c == '.';
+}
+
+void lex_start(Lexer *lx, const Source *src, size_t line)
+{
+    *lx = (Lexer){ .src = src, .line = line };
+    lex_next(lx);
+}
+
+void lex_next(Lexer *lx)
+{
+    size_t len, end;
+    const char *text = source_line(lx->src, lx->line, &len);
+
+    while (lx->col < len && (text[lx->col] == ' ' || text[lx->col] == '\t'))
+        lx->col++;
+
+    Token tok = { .kind = TOK_END };
+    end = lx->col;
+    if (end < len && text[end] != ';') {
+        if (is_word(text[end])) {
+            tok.kind = TOK_WORD;
+            while (end < len && is_word(text[end]))
+                end++;
+        } else if (text[end] == '-' && end + 1 < len && text[end + 1] == '>') {
+            tok.kind = TOK_ARROW;
+            end += 2;
+        } else if (text[end] && strchr(":?|,=^", text[end])) {
+            tok.kind = TOK_PUNCT;
+            tok.punct = text[end++];
+        } else {
+            tok.kind = TOK_BAD;
+            end++;
+            while (end < len && ((unsigned char)text[end] & 0xC0) == 0x80)
+                end++;          // rest of a UTF-8 character
+        }
+    }
+    tok.at = (Span){ lx->src, lx->line, lx->col, end - lx->col };
+    lx->col = end;
+    lx->tok = tok;
+}

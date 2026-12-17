@@ -1,0 +1,29 @@
+error[E0112]: `.cnt` is not supported yet
+  --> E0112_not_supported.s:1:1
+   |
+ 1 | .cnt pre=8
+   | ^^^^
+   |
+   = note: this version supports .out, .evu, .tmr, .shf and .entry
+
+error[E0112]: `.include` is not supported yet
+  --> E0112_not_supported.s:2:1
+   |
+ 2 | .include "x.s"
+   | ^^^^^^^^
+   |
+   = note: this version supports .out, .evu, .tmr, .shf and .entry
+
+error[E0112]: `DISP` is not supported yet
+  --> E0112_not_supported.s:3:12
+   |
+ 3 | A : -> A | DISP
+   |            ^^^^
+
+error[E0112]: `PAT1` is not supported yet
+  --> E0112_not_supported.s:4:12
+   |
+ 4 | B : -> A | PAT1
+   |            ^^^^
+
+`E0112_not_supported.s` was not assembled: 4 errors
