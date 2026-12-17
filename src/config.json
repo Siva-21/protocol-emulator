@@ -34,24 +34,28 @@
   "//": "Configuration docs: https://librelane.readthedocs.io/en/latest/reference/configuration.html",
 
   "//": "SRAM macro of main_ss (u_mcu.u_sram.u_mem): IHP RM_IHPSG13_1P_512x16_c2_bm_bist,",
-  "//": "236.8 x 191.34 um. GDS, LEF and Liberty come from the PDK (pdk_dir::). The",
+  "//": "236.8 x 191.34 um. GDS, LEF, CDL and Liberty come from the PDK (pdk_dir::). The",
   "//": "Verilog header (vh) is the ports-only black box in verification/stubs/: the",
   "//": "linter and synthesis read it in place of the behavioural model. Location in um",
   "//": "on the placement grid (site 0.48, row 3.78) of the 8x4 die (1724.16 x 710.64).",
-  "//": "The x position is not free: src/pdn_cfg.tcl lays the Metal4 power straps so that",
-  "//": "they land on the macro's Metal4 power pins only at x = 107.52 (and a few others);",
-  "//": "pdn_cfg.tcl fails the PDN step with a message if the macro is moved to a bad spot.",
+  "//": "Bottom-left corner, orientation FS: signal pins up (towards the logic, PD plan S3),",
+  "//": "bit-cell array edge down. Raised two rows above the core edge (y 11.34, not 3.78)",
+  "//": "to leave a channel for the VPWR bar Project.ExtendPowerStripes draws under the",
+  "//": "array edge (PD plan F2). The step supports only this side for the bar: another",
+  "//": "orientation or a top-edge placement needs odb_stripes.py generalised first.",
+  "//": "Outline (3.36, 11.34)-(240.16, 202.68): the Magic DRC guard in gds.yaml uses it.",
   "MACROS": {
     "RM_IHPSG13_1P_512x16_c2_bm_bist": {
       "instances": {
         "u_mcu.u_sram.u_mem": {
-          "location": [107.52, 102.06],
-          "orientation": "N"
+          "location": [3.36, 11.34],
+          "orientation": "FS"
         }
       },
       "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_512x16_c2_bm_bist.gds"],
       "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_512x16_c2_bm_bist.lef"],
       "vh": ["dir::../verification/stubs/RM_IHPSG13_1P_512x16_c2_bm_bist.v"],
+      "spice": ["pdk_dir::libs.ref/sg13cmos5l_sram/cdl/RM_IHPSG13_1P_512x16_c2_bm_bist.cdl"],
       "lib": {
         "*_typ_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x16_c2_bm_bist_typ_1p20V_25C.lib"],
         "*_slow_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x16_c2_bm_bist_slow_1p08V_125C.lib"],
@@ -72,16 +76,43 @@
   "//": "cannot clear the overflow and drops the rule one net per 50-iteration cycle.",
   "CTS_APPLY_NDR": "none",
 
-  "//": "Power grid: the SRAM pins are Metal4 stripes and the stock macro grid needs",
-  "//": "TopMetal1 (reserved on sg13cmos5l), so the macro is connected by Metal4 overlap",
-  "//": "with the straps, see src/pdn_cfg.tcl.",
+  "//": "Power grid (PD plan S2, W1). The SRAM supply pins are Metal4 columns only and",
+  "//": "TopMetal1 is not available to user designs on sg13cmos5l, so LibreLane's macro grid",
+  "//": "has nothing to draw (PDN-0232/0233). src/pdn_cfg.tcl is LibreLane's PDN script",
+  "//": "without the macro grid; Project.ExtendPowerStripes (librelane_plugin_sram_pdn.py +",
+  "//": "odb_stripes.py, repo root) runs right after OpenROAD.GeneratePDN and connects the",
+  "//": "macro at its edges only: jogs + stubs at the signal-pin edge, one VPWR bar under",
+  "//": "the array edge for VDDARRAY!. Nothing is drawn inside the macro outline.",
   "PDN_CFG": "dir::pdn_cfg.tcl",
+  "meta": {
+    "flow": "Classic",
+    "substituting_steps": { "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes" }
+  },
+  "SRAM_PDN_GAP": 2.0,
+  "SRAM_PDN_WIDTH": 2.1,
+  "SRAM_PDN_SPACING": 1.0,
 
   "//": "SRAM supply pins: VDD! (periphery) and VDDARRAY! (array) to VPWR, VSS! to VGND.",
   "PDN_MACRO_CONNECTIONS": [
     "u_mcu.u_sram.u_mem VPWR VGND VDD! VSS!",
     "u_mcu.u_sram.u_mem VPWR VGND VDDARRAY! VSS!"
   ],
+
+  "//": "GeneratePDN runs its PSM check before ExtendPowerStripes has connected the macro,",
+  "//": "so it always reports the macro unconnected. Sign-off instead: check_pg.tcl on the",
+  "//": "final ODB (gds.yaml) and LVS.",
+  "ERROR_ON_PDN_VIOLATIONS": false,
+
+  "//": "Magic misreads the SRAM GDS unless IHP's flatten patterns are used",
+  "//": "(libs.tech/magic/read_sram_gds.tcl). The remaining Magic errors (Cnt.c) are inside",
+  "//": "the foundry macro; IHP's KLayout deck reports 0 on it. ERROR_ON_MAGIC_DRC is off",
+  "//": "only with the gds.yaml guard that fails if any marker lies outside the macro.",
+  "MAGIC_GDS_FLATGLOB": ["lvsres_*", "*_CELL_SUB", "VIA_M1_*", "VIA_M2_*", "RSC_*", "*_CELL_CORNER", "*_BITKIT_CORNER"],
+  "RUN_MAGIC_DRC": true,
+  "ERROR_ON_MAGIC_DRC": false,
+  "ERROR_ON_ILLEGAL_OVERLAPS": false,
+  "MAGIC_MACRO_STD_CELL_SOURCE": "PDK",
+  "MAGIC_EXT_ABSTRACT_CELLS": ["RM_IHPSG13_.*"],
 
   "//": "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",
   "//": "!!! DO NOT CHANGE ANYTHING BELOW THIS POINT !!!",
