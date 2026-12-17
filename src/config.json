@@ -114,6 +114,17 @@
   "MAGIC_MACRO_STD_CELL_SOURCE": "PDK",
   "MAGIC_EXT_ABSTRACT_CELLS": ["RM_IHPSG13_.*"],
 
+  "//": "Library cells for the clock gates and latch words (src/common/icg.v, lword.v):",
+  "//": "sg13cmos5l_lgcp_1 (integrated clock gate, known to CTS) and sg13cmos5l_dlhrq_1.",
+  "//": "Without it they synthesise as generic latch + and2, and the first full run had",
+  "//": "4-5 ns clock insertion delay and hold failures at every corner. Same behaviour;",
+  "//": "RTL simulation (test/Makefile) keeps the behavioural models.",
+  "VERILOG_DEFINES": ["PE_USE_CELLS"],
+
+  "//": "Setup repair after global routing: the first full run missed 20 ns at nom_slow",
+  "//": "(SRAM A_DOUT -> main core, PD plan S6) and nothing repaired it after routing.",
+  "RUN_POST_GRT_RESIZER_TIMING": true,
+
   "//": "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",
   "//": "!!! DO NOT CHANGE ANYTHING BELOW THIS POINT !!!",
   "//": "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",

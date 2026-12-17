@@ -25,6 +25,13 @@ SRAM FIFO test design (`CodeKboi/tt_um_sram`, branch `magic-sram-check`, commit
 | `ERROR_ON_MAGIC_DRC`, `ERROR_ON_ILLEGAL_OVERLAPS` | false | Remaining Magic errors (Cnt.c) are in the foundry macro; IHP KLayout deck reports 0. Guarded by `scripts/magic_drc_split.py` in gds.yaml: fails if any marker lies outside the macro outline |
 | `MAGIC_MACRO_STD_CELL_SOURCE`, `MAGIC_EXT_ABSTRACT_CELLS` | PDK, `RM_IHPSG13_.*` | Extract the macro as an abstract cell for LVS |
 
+## Timing (PD plan L1–L3, S6)
+
+| Setting | Value | Reason |
+|---|---|---|
+| `VERILOG_DEFINES` | `PE_USE_CELLS` | Clock gates and latch words map to `sg13cmos5l_lgcp_1` / `sg13cmos5l_dlhrq_1` as `icg.v` / `lword.v` intend; the generic latch + and2 gates gave 4–5 ns clock insertion delay and hold failures at all corners (run 49988739203) |
+| `RUN_POST_GRT_RESIZER_TIMING` | true | Setup repair after global routing; run 49988739203 had setup WS −1.23 ns at nom_slow on SRAM `A_DOUT` → main core |
+
 ## Sign-off checklist (per run)
 
 - `Project.ExtendPowerStripes` log (gds.yaml summary): stripes landed per net, bar drawn, port shapes kept/removed, no warnings left unexplained.
