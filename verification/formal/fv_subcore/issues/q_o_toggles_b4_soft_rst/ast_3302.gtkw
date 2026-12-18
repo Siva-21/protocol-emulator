@@ -1,0 +1,46 @@
+[*] GTKWave save file for issues/q_o_toggles_b4_soft_rst
+[*] Open from this folder:  gtkwave trace.vcd ast_3302.gtkw
+[dumpfile] "trace.vcd"
+[savefile] "ast_3302.gtkw"
+[timestart] 0
+[size] 1600 900
+[pos] -1 -1
+*-3.000000 60 20 40 60
+@200
+-Clock, reset, bus write
+@28
+subcore.clk
+subcore.rst_n
+subcore.req_i
+subcore.dir_i
+@22
+subcore.addr_i
+subcore.wdata_i
+@820
+subcore.u_fv_subcore.u_fv_subcore_e2e.fv_dbg_bus_reg
+subcore.u_fv_subcore.u_fv_subcore_e2e.fv_dbg_run
+@200
+-Outputs
+@22
+subcore.q_o
+subcore.qoe_o
+@28
+subcore.halted_o
+@200
+-sc_out (RTL)
+@22
+subcore.u_out.ocfg
+subcore.u_out.mode
+subcore.u_out.v
+subcore.u_out.qpre
+subcore.u_out.qfin
+subcore.u_out.q
+@28
+subcore.u_out.srst
+@200
+-Property view
+@28
+subcore.u_fv_subcore.u_fv_subcore_e2e.fv_c_srst
+subcore.u_fv_subcore.u_fv_subcore_e2e.fv_srst_seen
+@22
+subcore.u_fv_subcore.u_fv_subcore_e2e.fv_out_inv

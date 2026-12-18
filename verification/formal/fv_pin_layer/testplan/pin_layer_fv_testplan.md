@@ -54,7 +54,7 @@
 | `docs/Implementation_spec/Host_link_implementation_spec.pdf` ("Host_link spec") | frozen 7 Nov 2026 | §3 `miso_o` port timing, D-HL-8 |
 | `verification/formal/fv_sysbus/testplan/sysbus_fv_testplan.md` | `main` @ `4de4329` | pin-layer interface properties mirrored here (2401, 2404) |
 | `verification/formal/fv_host_link/testplan/host_link_fv_testplan.md` | `main` @ `4de4329` | MISO properties mirrored here (1108) |
-| `verification/formal/fv_subcore/testplan/subcore_fv_testplan.md`, `src/fv_subcore_pin_layer_if.sv` | branch `verif/subcore` @ `8564e65`, uncommitted working copy | pin-layer interface properties mirrored here (3301, 3302, 3303, 3305, 3307, 3912); multiclock handling (3001, 3002, 3004) |
+| `verification/formal/fv_subcore/testplan/subcore_fv_testplan.md`, `src/fv_subcore_pin_layer_if.sv` | branch `verif/subcore`: uncommitted working copy on `8564e65` when read; committed since in `c7ee18c` (work in progress) | pin-layer interface properties mirrored here (3301, 3302, 3303, 3305, 3307, 3912); multiclock handling (3001, 3002, 3004) |
 | `docs/WORKFLOWS.md` "Formal with sby", `verification/formal/README.md` | repo | sby flow |
 | RTL | commit `e81196776fd45246e4e7feda534a935c4fe9a68a` (2026-11-17, "host_link, sys_ctrl, main_ss RTL 0.1v (#4)") | `src/pin_layer/pin_layer.f` and the port list of `pin_layer` only |
 

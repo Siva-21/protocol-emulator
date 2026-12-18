@@ -1,0 +1,42 @@
+SBY 18:38:32 [fv_subcore_prove_p_a2] Removing directory '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/fv_subcore_prove_p_a2'.
+SBY 18:38:32 [fv_subcore_prove_p_a2] Copy '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/../src/fv_subcore_pkg.sv' to '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/fv_subcore_prove_p_a2/src/fv_subcore_pkg.sv'.
+SBY 18:38:32 [fv_subcore_prove_p_a2] Copy '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/../../../../src/common/icg.v' to '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/fv_subcore_prove_p_a2/src/icg.v'.
+SBY 18:38:32 [fv_subcore_prove_p_a2] Copy '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/../../../../src/common/lword.v' to '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/fv_subcore_prove_p_a2/src/lword.v'.
+SBY 18:38:32 [fv_subcore_prove_p_a2] Copy '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/../../../../src/sc_pair/sc_cfg.v' to '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/fv_subcore_prove_p_a2/src/sc_cfg.v'.
+SBY 18:38:32 [fv_subcore_prove_p_a2] Copy '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/../../../../src/sc_pair/sc_bank.v' to '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/fv_subcore_prove_p_a2/src/sc_bank.v'.
+SBY 18:38:32 [fv_subcore_prove_p_a2] Copy '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/../../../../src/sc_pair/sc_win.v' to '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/fv_subcore_prove_p_a2/src/sc_win.v'.
+SBY 18:38:32 [fv_subcore_prove_p_a2] Copy '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/../../../../src/sc_pair/sc_seq.v' to '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/fv_subcore_prove_p_a2/src/sc_seq.v'.
+SBY 18:38:32 [fv_subcore_prove_p_a2] Copy '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/../../../../src/sc_pair/sc_evu.v' to '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/fv_subcore_prove_p_a2/src/sc_evu.v'.
+SBY 18:38:32 [fv_subcore_prove_p_a2] Copy '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/../../../../src/sc_pair/sc_tmr.v' to '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/fv_subcore_prove_p_a2/src/sc_tmr.v'.
+SBY 18:38:32 [fv_subcore_prove_p_a2] Copy '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/../../../../src/sc_pair/sc_cnt.v' to '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/fv_subcore_prove_p_a2/src/sc_cnt.v'.
+SBY 18:38:32 [fv_subcore_prove_p_a2] Copy '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/../../../../src/sc_pair/sc_sa.v' to '/foss/designs/protocol-emulator/verification/formal/fv_subcore/run/fv_subcore_prove_p_a2/src/sc_sa.v'.
+SBY 18:38:45 [fv_subcore_prove_p_a2] engine_0: Timing out on output 14 in frame 5 (retrying in next anytime pass).
+SBY 18:38:48 [fv_subcore_prove_p_a2] engine_0: Timing out on output 14 in frame 5 (retrying in next anytime pass).
+SBY 18:38:56 [fv_subcore_prove_p_a2] engine_0: Timing out on output 14 in frame 5 (retrying in next anytime pass).
+SBY 18:39:14 [fv_subcore_prove_p_a2] engine_0: Timing out on output 14 in frame 5 (retrying in next anytime pass).
+SBY 18:39:42 [fv_subcore_prove_p_a2] engine_0.trace_14: Generating simulation trace for witness file: engine_0/trace_14.yw
+SBY 18:39:42 [fv_subcore_prove_p_a2] engine_0: Writing CEX for output 14 to engine_0/trace_14.aiw
+SBY 18:39:42 [fv_subcore_prove_p_a2] engine_0: Output 14 was asserted in frame  5 ( 5) (solved  1 out of 17 outputs).
+SBY 18:39:42 [fv_subcore_prove_p_a2] engine_0: starting process "cd fv_subcore_prove_p_a2; yosys-witness aiw2yw engine_0/trace_14.aiw model/design_aiger.ywa engine_0/trace_14.yw"
+SBY 18:39:42 [fv_subcore_prove_p_a2] engine_0: Converting AIGER witness trace 'engine_0/trace_14.aiw' to Yosys witness trace 'engine_0/trace_14.yw'...
+SBY 18:39:42 [fv_subcore_prove_p_a2] engine_0.trace_14: starting process "cd fv_subcore_prove_p_a2/engine_0; yosys -ql trace_14.log trace_14.ys"
+SBY 18:39:42 [fv_subcore_prove_p_a2] engine_0.trace_14: Warning: Assertion subcore.u_fv_subcore.u_fv_subcore_e2e.ast_3607_read_no_side_effect (fv_subcore_e2e.sv:1349.3-1354.5) failed.
+SBY 18:39:42 [fv_subcore_prove_p_a2] engine_0.trace_14: finished (returncode=0)
+SBY  3:37:40 [fv_subcore_prove_p_a2] summary: counterexample trace: fv_subcore_prove_p_a2/engine_0/trace_14.vcd
+SBY  3:37:40 [fv_subcore_prove_p_a2] summary: Elapsed clock time [H:MM:SS (secs)]: 3:05:01 (11101)
+SBY  3:37:40 [fv_subcore_prove_p_a2] summary: Elapsed process time [H:MM:SS (secs)]: 0:00:20 (20)
+SBY  3:37:40 [fv_subcore_prove_p_a2] summary: engine_0 (abc --keep-going pdr -T 10200) did not return a status
+SBY  3:37:40 [fv_subcore_prove_p_a2] summary: counterexample trace: fv_subcore_prove_p_a2/engine_0/trace_1.vcd
+SBY  3:37:40 [fv_subcore_prove_p_a2] summary:   failed assertion subcore.\u_fv_subcore.u_fv_subcore_e2e.ast_3602_status_read at fv_subcore_e2e.sv:1265.3-1270.5 step 20
+SBY  3:37:40 [fv_subcore_prove_p_a2] summary:   failed assertion subcore.\u_fv_subcore.u_fv_subcore_e2e.ast_3609_prog_write_halted_w_plus_1 at fv_subcore_e2e.sv:1389.3-1393.5 step 18
+SBY  3:37:40 [fv_subcore_prove_p_a2] summary: counterexample trace: fv_subcore_prove_p_a2/engine_0/trace_10.vcd
+SBY  3:37:40 [fv_subcore_prove_p_a2] summary:   failed assertion subcore.\u_fv_subcore.u_fv_subcore_e2e.ast_3606_dbg_sb_sr at fv_subcore_e2e.sv:1328.3-1331.5 step 18
+SBY  3:37:40 [fv_subcore_prove_p_a2] summary: counterexample trace: fv_subcore_prove_p_a2/engine_0/trace_11.vcd
+SBY  3:37:40 [fv_subcore_prove_p_a2] summary:   failed assertion subcore.\u_fv_subcore.u_fv_subcore_e2e.ast_3606_dbg_t1_count at fv_subcore_e2e.sv:1310.3-1313.5 step 14
+SBY  3:37:40 [fv_subcore_prove_p_a2] summary: counterexample trace: fv_subcore_prove_p_a2/engine_0/trace_12.vcd
+SBY  3:37:40 [fv_subcore_prove_p_a2] summary:   failed assertion subcore.\u_fv_subcore.u_fv_subcore_e2e.ast_3606_dbg_t2_count at fv_subcore_e2e.sv:1316.3-1319.5 step 64
+SBY  3:37:40 [fv_subcore_prove_p_a2] summary:   failed assertion subcore.\u_fv_subcore.u_fv_subcore_e2e.ast_3609_prog_write_halted_w_plus_1 at fv_subcore_e2e.sv:1389.3-1393.5 steps 20, 44, 46
+SBY  3:37:40 [fv_subcore_prove_p_a2] summary: counterexample trace: fv_subcore_prove_p_a2/engine_0/trace_14.vcd
+SBY  3:37:40 [fv_subcore_prove_p_a2] summary:   failed assertion subcore.\u_fv_subcore.u_fv_subcore_e2e.ast_3607_read_no_side_effect at fv_subcore_e2e.sv:1349.3-1354.5 step 12
+SBY  3:37:40 [fv_subcore_prove_p_a2] summary: and 7 further traces
+SBY  3:37:40 [fv_subcore_prove_p_a2] summary: see fv_subcore_prove_p_a2/TIMEOUT for a complete summary
