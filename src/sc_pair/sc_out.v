@@ -17,8 +17,10 @@
 //
 // OUTk: [0] IDLE [1] INV [4:2] AUX [6:5] INIT (IDLE/SA/AUX/Z) [9:7] LANE
 // [10] OE_LANE. SOFT_RESET: mode = INIT, v = IDLE, oe = INIT != Z,
-// q = IDLE ^ INV, qoe = oe; taps 0.
-// Flops: 6 x 6 = 36, taps 9 (master).
+// q = IDLE ^ INV, qoe = oe; taps 0, tap_oe = qoe[5] (D-SC-22).
+// From rst_n to the first SOFT_RESET q, qoe, taps and tap_oe are held at 0
+// (srst_seen, D-SC-21); mode, v and oe are not held.
+// Flops: 6 x 6 = 36, srst_seen 1, taps 9 (master).
 // -----------------------------------------------------------------------------
 
 `default_nettype none
@@ -110,6 +112,13 @@ module sc_out #(
     end
   end
 
+  // 0 from rst_n until the first SOFT_RESET: holds the outputs at 0 (D-SC-21)
+  reg srst_seen;
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n)    srst_seen <= 1'b0;
+    else if (srst) srst_seen <= 1'b1;
+  end
+
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       mode <= 12'd0;
@@ -127,8 +136,8 @@ module sc_out #(
       mode <= mode_n;
       v    <= v_n;
       oe   <= oe_n;
-      q    <= qfin;
-      qoe  <= qoe_n;
+      q    <= qfin  & {6{srst_seen}};
+      qoe  <= qoe_n & {6{srst_seen}};
     end
   end
 
@@ -145,10 +154,10 @@ module sc_out #(
           tap_oe <= 1'b0;
         end else if (srst) begin
           taps   <= 8'd0;
-          tap_oe <= 1'b0;
+          tap_oe <= oe_r[5];              // = qoe[5] (D-SC-22)
         end else begin
-          taps   <= lane[7:0];
-          tap_oe <= qoe_n[5];
+          taps   <= lane[7:0] & {8{srst_seen}};
+          tap_oe <= qoe_n[5] & srst_seen;
         end
       end
       assign tap_o    = taps;
