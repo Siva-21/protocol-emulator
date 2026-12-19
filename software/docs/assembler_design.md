@@ -167,6 +167,12 @@ error[E0301]: too many states: `sc0` has 18, but only 16 fit
 | Output on `ui0`–`ui7` | Error: these pins are inputs only. |
 | Sub-core reading `ui0`–`ui2` | Warning: these are the host's SPI inputs. |
 | Open-drain or released output on a `uo` pin | Warning: `uo` pins cannot stop driving. |
+| One `name=` on two different pins of a sub-core | Error. |
+
+`.out` and `.evu` take an optional `name=`, e.g. `.out O0 pin=uo2 name=TX`, so that tests can
+find a pin by name (requirement R-IN-3). It is written like a label and needs a `pin=`. It only goes
+into the metadata (`pins`) and never changes the words loaded onto the chip. An output and an event
+unit on the same pin may share a name.
 
 ### 4.4 Inside one sub-core
 
@@ -268,6 +274,5 @@ the verification owner should agree to these too.
 
 - Main-core directives. The architecture defines the instructions but no way to place
   data or name constants. To be designed before main-core work starts.
-- `name=` on `.out` and `.evu`, so tests can find a pin by name (requirement R-IN-3).
 - Input filters: the pin-layer specification says the assembler corrects timings for
   them, but the syntax has no filter directive.

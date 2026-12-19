@@ -33,6 +33,7 @@ typedef struct {
     int     pad;                        // PAD_CFG index, or -1
     Span    pad_at;
     uint8_t mode, idle, init;
+    Span    name;                       // `name=`; line 0 if there is none
 } ScOutput;
 
 typedef struct {
@@ -45,6 +46,7 @@ typedef struct {
     ScField      *fields;
     size_t        field_count;
     ScOutput      outputs[SC_OUTPUTS];
+    Span          event_names[SC_EVENTS];   // `name=` of `.evu`; line 0 if there is none
     Span          entry_label;          // line 0 if there is no `.entry`
     uint8_t       entry;
 } ScProgram;
