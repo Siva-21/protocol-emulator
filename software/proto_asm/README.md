@@ -3,8 +3,8 @@
 Assembler for the Protocol Emulator. Design: [assembler_design.md](../docs/assembler_design.md);
 output file: [image_format.md](../docs/image_format.md).
 
-**v0.1 is a prototype:** it assembles one sub-core program and covers what the UART programs in
-`examples/` need.
+**v0.2** assembles one sub-core program with its own 16 states. It has every sub-core directive and
+action of the architecture except sharing program space with the partner (`.split`, `.base`).
 
 ```
 make                                                    build build/proto-asm
@@ -13,11 +13,11 @@ build/proto-asm --dump uart_tx.pei                      print the output file as
 make test                                               needs Python 3, standard library only
 ```
 
-| | v0.1 |
+| | v0.2 |
 |---|---|
-| States | all conditions, all pin actions except `PAT1`–`PAT5`, all micro-ops except `DISP` |
-| Directives | `.out`, `.evu`, `.tmr`, `.shf`, `.entry`; `.out` and `.evu` take an optional `name=` for the pin |
-| Not yet | `.cnt`, `.match`, `.pre`, `.ext`, `.disp`, `.pat`, `.tap`, `.sbit`, `.split`, `.base`, `.core`, `.include`, the main core |
+| States | all conditions, pin actions and micro-ops |
+| Directives | `.out`, `.evu`, `.tmr`, `.cnt`, `.shf`, `.match`, `.pre`, `.ext`, `.disp`, `.pat`, `.tap`, `.sbit`, `.entry`; `.out` and `.evu` take an optional `name=` for the pin |
+| Not yet | `.split`, `.base`, `.core`, `.include`, the main core |
 
 Anything not supported yet is reported as error `E0112`, never skipped.
 
@@ -29,3 +29,4 @@ Anything not supported yet is reported as error `E0112`, never skipped.
 | `src/diag.c` | error messages |
 | `src/image.c`, `src/crc32.c`, `src/dump.c` | the output file |
 | `tests/errors/` | one broken program per error code, with the exact message expected |
+| `tests/programs/` | the single-core programs of architecture §7, with the words expected for each |

@@ -15,19 +15,26 @@ uint32_t sc_encode_state(const ScState *s)
            (uint32_t)s->ops[0] << 5 | s->ops[1];
 }
 
-// PAD_CFG: [5:0] SRC, [7:6] MODE. The source code of an output depends on the sub-core.
-uint16_t sc_pad_config(const ScProgram *prog, int output)
-{
-    return (uint16_t)((8 + 6 * prog->sc + output) | prog->outputs[output].mode << 6);
-}
+// What drives a pad: 0-5 an output, 8-15 an SA lane through `.tap`, -1 nothing.
+enum { DRIVER_TAP = 8 };
 
-// The output connected to a pad, or -1.
-static int pad_output(const ScProgram *prog, int pad)
+static int pad_driver(const ScProgram *prog, int pad)
 {
     for (int k = 0; k < SC_OUTPUTS; k++)
         if (prog->outputs[k].pad == pad)
             return k;
+    if (pad >= prog->tap_pad && pad < prog->tap_pad + prog->tap_count)
+        return DRIVER_TAP + pad - prog->tap_pad;
     return -1;
+}
+
+// PAD_CFG: [5:0] SRC, [7:6] MODE. SRC depends on the sub-core: 8 + 6n + k for
+// output k, and 32 (sc0) or 40 (sc2) + the lane for a tap, which is push-pull.
+static uint16_t pad_config(const ScProgram *prog, int driver)
+{
+    if (driver >= DRIVER_TAP)
+        return (uint16_t)(32 + 4 * prog->sc + driver - DRIVER_TAP);
+    return (uint16_t)((8 + 6 * prog->sc + driver) | prog->outputs[driver].mode << 6);
 }
 
 static void add_section(Image *img, ImageBlock block, ImageKind kind, int base,
@@ -122,6 +129,10 @@ static void write_metadata(const ScProgram *prog, const Diag *d, const char *pad
         separator = ",";
     }
 
+    if (prog->tap_count)
+        str_add(&json, "%s\"TAP\":{\"pad\":\"%s\",\"count\":%d}", separator, SC_PADS[prog->tap_pad],
+                prog->tap_count);
+
     str_add(&json, "}},\"config\":{\"sc%d\":{", prog->sc);
     for (size_t i = 0; i < prog->field_count; i++) {
         const ScField *f = &prog->fields[i];
@@ -165,10 +176,10 @@ void sc_write_image(const ScProgram *prog, const Diag *d, Image *img)
     for (int pad = 0; pad < PAD_COUNT; pad++) {
         uint16_t words[PAD_COUNT];
         int count = 0, k;
-        while (pad + count < PAD_COUNT && (k = pad_output(prog, pad + count)) >= 0) {
+        while (pad + count < PAD_COUNT && (k = pad_driver(prog, pad + count)) >= 0) {
             str_add(&pad_lines, "%s", count ? "" : ",[");
-            add_line(&pad_lines, count == 0, prog->outputs[k].pad_at.line);
-            words[count++] = sc_pad_config(prog, k);
+            add_line(&pad_lines, count == 0, (k < DRIVER_TAP ? prog->outputs[k].pad_at : prog->tap_at).line);
+            words[count++] = pad_config(prog, k);
         }
         if (!count)
             continue;
@@ -217,10 +228,13 @@ void sc_write_listing(const ScProgram *prog, FILE *out)
 
     fprintf(out, "\noutput pins\n");
     for (int pad = 0; pad < PAD_COUNT; pad++) {
-        int k = pad_output(prog, pad);
-        if (k >= 0)
-            fprintf(out, "  0x%04X  %04X  %s driven by O%d, %s\n", PAD_CFG_BASE + pad,
-                    sc_pad_config(prog, k), SC_PADS[pad], k,
-                    prog->outputs[k].mode ? "open-drain" : "push-pull");
+        int k = pad_driver(prog, pad);
+        if (k < 0)
+            continue;
+        fprintf(out, "  0x%04X  %04X  %s driven by ", PAD_CFG_BASE + pad, pad_config(prog, k), SC_PADS[pad]);
+        if (k >= DRIVER_TAP)
+            fprintf(out, "SA lane %d, push-pull\n", k - DRIVER_TAP);
+        else
+            fprintf(out, "O%d, %s\n", k, prog->outputs[k].mode ? "open-drain" : "push-pull");
     }
 }

@@ -18,13 +18,14 @@ typedef struct {
     bool    pe;
     uint8_t osel, pop;
     uint8_t ops[2];
+    Span    disp_at;                    // the `DISP` action; line 0 if there is none
 } ScState;
 
 // A configuration field the source sets, for the listing and the metadata.
 typedef struct {
     int    word;                        // CFG_* offset
     char   name[20];                    // e.g. T1_CTL.RLD
-    char   value[12];
+    char   value[48];
     size_t line;
 } ScField;
 
@@ -46,6 +47,8 @@ typedef struct {
     ScField      *fields;
     size_t        field_count;
     ScOutput      outputs[SC_OUTPUTS];
+    int           tap_pad, tap_count;   // `.tap`: first pad and number of pads (0: none)
+    Span          tap_at;
     Span          event_names[SC_EVENTS];   // `name=` of `.evu`; line 0 if there is none
     Span          entry_label;          // line 0 if there is no `.entry`
     uint8_t       entry;
@@ -57,7 +60,6 @@ void sc_assemble(ScProgram *prog, const Source *src, int sc, Diag *d);
 void sc_free(ScProgram *prog);
 
 uint32_t sc_encode_state(const ScState *s);
-uint16_t sc_pad_config(const ScProgram *prog, int output);
 
 void sc_write_image(const ScProgram *prog, const Diag *d, Image *img);
 void sc_write_listing(const ScProgram *prog, FILE *out);

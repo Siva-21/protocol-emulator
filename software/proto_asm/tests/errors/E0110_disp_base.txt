@@ -1,0 +1,7 @@
+error[E0110]: `base` is out of range
+  --> E0110_disp_base.s:1:19
+   |
+ 1 | .disp src=IN base=14 width=3
+   |                   ^^ must be 0 to 13 with `width=3`
+
+`E0110_disp_base.s` was not assembled: 1 error

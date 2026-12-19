@@ -1,0 +1,57 @@
+error[E0111]: `.match` needs `mask=`
+  --> E0111_more_missing.s:1:1
+   |
+ 1 | .match val=3
+   | ^^^^^^
+   |
+   = help: `mask` has a 1 for every bit to compare, e.g. `mask=0xFF`
+
+error[E0111]: `P0` needs `vec=`
+  --> E0111_more_missing.s:2:6
+   |
+ 2 | .pre P0 ev=E0
+   |      ^^
+   |
+   = help: name the state to jump to, e.g. `vec=ABORT`
+
+error[E0111]: `P1` needs `ev=`
+  --> E0111_more_missing.s:3:6
+   |
+ 3 | .pre P1 vec=A
+   |      ^^
+   |
+   = help: name the event that causes the jump, e.g. `ev=E1`
+
+error[E0111]: `.ext` needs `mask=`
+  --> E0111_more_missing.s:4:1
+   |
+ 4 | .ext sticky=1
+   | ^^^^
+   |
+   = help: list the sources to watch, e.g. `mask=E0,T2P`
+
+error[E0111]: `.disp` needs `src=`
+  --> E0111_more_missing.s:5:1
+   |
+ 5 | .disp base=2
+   | ^^^^^
+   |
+   = help: name where the bits come from: SB, FBNEW, FAHEAD or IN
+
+error[E0111]: `.disp` needs `width=`
+  --> E0111_more_missing.s:5:1
+   |
+ 5 | .disp base=2
+   | ^^^^^
+   |
+   = help: `width` is the number of bits: 2 for 4 targets, 3 for 8
+
+error[E0111]: `.tap` needs `pins=`
+  --> E0111_more_missing.s:6:1
+   |
+ 6 | .tap
+   | ^^^^
+   |
+   = help: give the first pin and how many, e.g. `pins=uio0:8`
+
+`E0111_more_missing.s` was not assembled: 7 errors

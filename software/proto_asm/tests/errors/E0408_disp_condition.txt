@@ -1,0 +1,9 @@
+error[E0408]: a state with `DISP` cannot have a condition
+  --> E0408_disp_condition.s:2:18
+   |
+ 2 | A : E0 ? A : B | DISP
+   |                  ^^^^
+   |
+   = help: write it as `A : -> A | DISP`
+
+`E0408_disp_condition.s` was not assembled: 1 error

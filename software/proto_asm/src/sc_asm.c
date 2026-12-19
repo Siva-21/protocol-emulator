@@ -9,11 +9,23 @@
 #include "lex.h"
 #include "util.h"
 
+// Things a program can use only after a directive has set them up
+enum { USE_MATCH, USE_EXT, USE_DISP, USE_PAT, USES = USE_PAT + SC_PATTERNS };
+
+#define MAX_DIRECTIVES 16
+
 typedef struct {
     ScProgram *prog;
     Diag      *d;
     Lexer      lx;
+    Span       directive;                           // the one being read
+    const char *object;                             // what its parameters belong to: T1, .cnt
     Span       tmr_at[2], evu_at[4], shf_at[2];     // earlier directives, to find repeats
+    Span       pre_at[2], pat_at[SC_PATTERNS], once_at[MAX_DIRECTIVES];
+    Span       vec_label[2];
+    Span       used_at[USES];                       // first use
+    bool       set_up[USES];
+    int        disp_targets;                        // 4 or 8
     bool       lane_set[SC_OUTPUTS];
     int        sa_lanes;
     struct {
@@ -126,9 +138,21 @@ static void warn_host_input(Parser *p, int input, Span at)
     diag_help(p->d, "protocol inputs are ui3 to ui7 and uio0 to uio7");
 }
 
+// Remember the first place that needs a directive.
+static void use(Parser *p, int what, Span at)
+{
+    if (!p->used_at[what].line)
+        p->used_at[what] = at;
+}
+
 // ---- Directives: `.name object key=value ...`
 
-typedef enum { NUMBER, CHOICE, INPUT_PIN, OUTPUT_PIN, QUALIFIER, NAME } ParamKind;
+typedef enum {
+    NUMBER, CHOICE, INPUT_PIN, OUTPUT_PIN, QUALIFIER, NAME,
+    LABEL,          // resolved at the end
+    SOURCES,        // a list of choices, stored as one bit each
+    PAD_RANGE,      // uio0:8
+} ParamKind;
 
 typedef struct {
     const char        *key;
@@ -136,7 +160,7 @@ typedef struct {
     const char        *field;       // name in §4.11, after the object's prefix; NULL if not a field
     int                word, shift; // where it goes, relative to the object's first word
     int                min, max;    // NUMBER; stored as value - min
-    const char *const *choices;     // CHOICE; stored as the position
+    const char *const *choices;     // CHOICE; stored as the position + min
     int                choice_count;
     uint16_t           enable;      // extra bits to set when the key is present
     const char        *enable_field;    // their name in §4.11, if they have their own
@@ -145,6 +169,7 @@ typedef struct {
 typedef struct {
     bool set;
     int  value;
+    int  count;                 // PAD_RANGE
     Span at;
 } Value;
 
@@ -212,6 +237,55 @@ static const Param SB[] = {
     SHIFTER_PARAMS,
     [SB_PIN] = { "pin", .field = ".PIN", .shift = 11, .kind = INPUT_PIN },
 };
+
+// The object's first word is CNT_PRE
+enum { CNT_PRE, CNT_DEC, CNT_INC, CNT_WRAP, CNT_PARAMS };
+#define COUNTER_EVENTS CHOICES("E0", "E1", "E2", "E3", "T1P", "T2P", "SA.SHIFT", "SB.CAP")
+static const Param CNT[CNT_PARAMS] = {
+    [CNT_PRE]  = { "pre",  .field = "PRE", .word = 0, .max = 0xFFFF },
+    [CNT_DEC]  = { "dec",  .field = "CTL.DEC_SEL", .word = 1, .shift = 1, .enable = 1 << 0,
+                   .enable_field = "CTL.DEC_EN", COUNTER_EVENTS },
+    [CNT_INC]  = { "inc",  .field = "CTL.INC_SEL", .word = 1, .shift = 5, .enable = 1 << 4,
+                   .enable_field = "CTL.INC_EN", COUNTER_EVENTS },
+    [CNT_WRAP] = { "wrap", .field = "CTL.WRAP", .word = 1, .shift = 8, .max = 1 },
+};
+
+enum { MATCH_VAL, MATCH_MASK, MATCH_PARAMS };
+static const Param MATCH[MATCH_PARAMS] = {
+    [MATCH_VAL]  = { "val",  .field = "VAL", .word = 0, .max = 0xFFFF },
+    [MATCH_MASK] = { "mask", .field = "MASK", .word = 1, .max = 0xFFFF },
+};
+
+enum { PRE_EV, PRE_VEC, PRE_ALWAYS, PRE_PARAMS };
+static const Param PRE[PRE_PARAMS] = {
+    [PRE_EV]     = { "ev",     .field = ".EV", .shift = 1, .enable = 1 << 0, .enable_field = ".EN",
+                     CHOICES("E0", "E1", "E2", "E3", "T1P", "T2P", "ERR", "EXT") },
+    [PRE_VEC]    = { "vec",    .kind = LABEL },
+    [PRE_ALWAYS] = { "always", .field = ".ALWAYS", .shift = 9, .max = 1 },
+};
+enum { PRE_EV_EXT = 7, PRE_VECTOR_SHIFT = 4 };
+
+static const char *const EXT_SOURCES[] = {
+    "E0", "E1", "E2", "E3", "T1P", "T2P", "MB", "SIG", "RXFULL", "ERR",
+};
+enum { EXT_MASK, EXT_MB, EXT_SIG, EXT_STICKY, EXT_PARAMS };
+static const Param EXT[EXT_PARAMS] = {
+    [EXT_MASK]   = { "mask",   .field = ".MASK", .shift = 0, .kind = SOURCES,
+                     .choices = EXT_SOURCES, .choice_count = COUNT(EXT_SOURCES) },
+    [EXT_MB]     = { "mb",     .field = ".MB_SEL", .shift = 10, .max = 3 },
+    [EXT_SIG]    = { "sig",    .field = ".SIG_SEL", .shift = 12, .max = 7 },
+    [EXT_STICKY] = { "sticky", .field = ".STICKY", .shift = 15, .max = 1 },
+};
+
+enum { DISP_SRC, DISP_BASE, DISP_WIDTH, DISP_PARAMS };
+static const Param DISP[DISP_PARAMS] = {
+    [DISP_SRC]   = { "src",   .field = ".SRC", .shift = 0, CHOICES("SB", "FBNEW", "FAHEAD", "IN") },
+    [DISP_BASE]  = { "base",  .field = ".BASE", .shift = 2, .max = 15 },
+    [DISP_WIDTH] = { "width", .min = 2, .max = 3 },     // stored as WIDTH3 by parse_disp
+};
+
+enum { TAP_PINS, TAP_PARAMS };
+static const Param TAP[TAP_PARAMS] = { [TAP_PINS] = { "pins", .kind = PAD_RANGE } };
 
 static bool read_number(Parser *p, Span at, int min, int max, const char *what, int *value)
 {
@@ -284,7 +358,7 @@ static void set_field(Parser *p, const char *object, const char *field, int word
 }
 
 // Read `key=value ...` to the end of the line. `object` is the prefix of the
-// field names and `base` its first configuration word. After an error in one
+// field names and `base` its first configuration word; messages call it p->object. After an error in one
 // parameter the rest are still read, as far as that makes sense.
 static bool read_params(Parser *p, const char *object, int base, const Param *params, int count,
                         Value *values)
@@ -299,17 +373,23 @@ static bool read_params(Parser *p, const char *object, int base, const Param *pa
     while (p->lx.tok.kind != TOK_END) {
         Span key, at;
         if (!expect_word(p, "a parameter such as `name=value`", &key) ||
-            !expect_punct(p, '=', "`=` after the parameter name") ||
-            !expect_word(p, "a value after `=`", &at))
+            !expect_punct(p, '=', "`=` after the parameter name"))
             return false;
+        if (is_punct(p, '^')) {         // the only value that is not a word
+            at = p->lx.tok.at;
+            lex_next(&p->lx);
+        } else if (!expect_word(p, "a value after `=`", &at)) {
+            return false;
+        }
 
         int i = find_name(key, keys, (size_t)count);
         if (i < 0) {
-            diag_error(p->d, "E0107", key, "`%s` has no parameter `%.*s`", object, SPAN(key));
+            diag_error(p->d, "E0107", key, "`%s` has no parameter `%.*s`", p->object, SPAN(key));
             suggest(p, key, keys, (size_t)count);
             ok = false;
-            if (accept_punct(p, ':') && !expect_word(p, "a value", &at))
-                return false;
+            while (accept_punct(p, ':') || accept_punct(p, ','))
+                if (!expect_word(p, "a value", &at))
+                    return false;
             continue;
         }
         if (values[i].set) {
@@ -320,9 +400,9 @@ static bool read_params(Parser *p, const char *object, int base, const Param *pa
         }
 
         const Param *param = &params[i];
-        int value = 0, bits = 0, level = 0;
-        char text[12];
-        Span level_at;
+        int value = 0, bits = 0, level = 0, pads = 0;
+        char text[sizeof ((ScField *)0)->value] = "";
+        Span level_at, item;
         switch (param->kind) {
         case NUMBER:
             if (!read_number(p, at, param->min, param->max, param->key, &value)) {
@@ -333,7 +413,8 @@ static bool read_params(Parser *p, const char *object, int base, const Param *pa
             snprintf(text, sizeof text, "%d", value);
             break;
         case CHOICE:
-            value = bits = find_name(at, param->choices, (size_t)param->choice_count);
+            value = find_name(at, param->choices, (size_t)param->choice_count);
+            bits = value + param->min;
             if (value < 0) {
                 diag_error(p->d, "E0109", at, "`%.*s` is not a value for `%s`", SPAN(at), param->key);
                 suggest(p, at, param->choices, (size_t)param->choice_count);
@@ -367,15 +448,55 @@ static bool read_params(Parser *p, const char *object, int base, const Param *pa
                      param->kind == INPUT_PIN ? "" : level ? ":1" : ":0");
             break;
         case NAME:
+        case LABEL: {
+            const char *what = param->kind == NAME ? "name" : "label";
             if (!is_label(at)) {
-                diag_error(p->d, "E0109", at, "`%.*s` is not a valid name", SPAN(at));
-                diag_help(p->d, "a name starts with a letter or `_` and has only letters, digits and `_`");
+                diag_error(p->d, "E0109", at, "`%.*s` is not a valid %s", SPAN(at), what);
+                diag_help(p->d, "a %s starts with a letter or `_` and has only letters, digits and `_`", what);
                 ok = false;
                 continue;
             }
             break;
         }
-        values[i] = (Value){ true, value, at };
+        case SOURCES: {
+            bool known = true;
+            for (item = at;;) {
+                int source = find_name(item, param->choices, (size_t)param->choice_count);
+                if (source < 0) {
+                    diag_error(p->d, "E0109", item, "`%.*s` is not a value for `%s`", SPAN(item), param->key);
+                    suggest(p, item, param->choices, (size_t)param->choice_count);
+                    known = false;
+                } else {
+                    value |= 1 << source;
+                }
+                if (!accept_punct(p, ','))
+                    break;
+                if (!expect_word(p, "a source after `,`", &item))
+                    return false;
+            }
+            if (!known) {
+                ok = false;
+                continue;
+            }
+            bits = value;
+            for (int k = 0; k < param->choice_count; k++)
+                if (value & 1 << k)
+                    snprintf(text + strlen(text), sizeof text - strlen(text), "%s%s", *text ? "," : "",
+                             param->choices[k]);
+            break;
+        }
+        case PAD_RANGE:
+            if (!expect_punct(p, ':', "`:` and the number of pins, as in `pins=uio0:8`") ||
+                !expect_word(p, "the number of pins, 1 to 8", &level_at))
+                return false;
+            if (!read_output(p, at, &value) ||
+                !read_number(p, level_at, 1, SC_TAPS, "number of pins", &pads)) {
+                ok = false;
+                continue;
+            }
+            break;
+        }
+        values[i] = (Value){ true, value, pads, at };
         if (param->enable_field)
             set_field(p, object, param->enable_field, base + param->word, param->enable, "1", at.line);
         if (param->field)
@@ -408,6 +529,7 @@ static int read_object(Parser *p, const char *directive, const char *const *name
         return -1;
     }
     earlier[i] = at;
+    p->object = names[i];
     return i;
 }
 
@@ -434,6 +556,38 @@ static void add_name(Parser *p, Span at, const char *pin)
     }
     p->names[p->name_count].at = at;
     p->names[p->name_count++].pin = pin;
+}
+
+// What already drives a pad, for messages, or NULL. Sets its line.
+static const char *pad_owner(const ScProgram *prog, int pad, size_t *line)
+{
+    static const char *const NAMES[] = { "O0", "O1", "O2", "O3", "O4", "O5" };
+
+    for (int i = 0; i < SC_OUTPUTS; i++)
+        if (prog->outputs[i].pad == pad) {
+            *line = prog->outputs[i].pad_at.line;
+            return NAMES[i];
+        }
+    if (pad >= prog->tap_pad && pad < prog->tap_pad + prog->tap_count) {
+        *line = prog->tap_at.line;
+        return ".tap";
+    }
+    return NULL;
+}
+
+// Report a pad that something else drives already.
+static bool pad_is_free(Parser *p, int pad, Span at, const char *driver)
+{
+    size_t line;
+    const char *owner = pad_owner(p->prog, pad, &line);
+
+    if (!owner)
+        return true;
+    diag_error(p->d, "E0201", at, "pin `%s` is driven by two outputs", SC_PADS[pad]);
+    diag_label(p->d, "`%s` drives `%s` here", driver, SC_PADS[pad]);
+    diag_note(p->d, "`%s` already drives `%s` (line %zu)", owner, SC_PADS[pad], line);
+    diag_help(p->d, "give each output its own pin: uo1 to uo7 or uio0 to uio7");
+    return false;
 }
 
 static void parse_out(Parser *p)
@@ -466,16 +620,8 @@ static void parse_out(Parser *p)
     }
 
     int pad = v[OUT_PIN].value;
-    for (int i = 0; i < SC_OUTPUTS; i++) {
-        if (prog->outputs[i].pad != pad)
-            continue;
-        diag_error(p->d, "E0201", v[OUT_PIN].at, "pin `%s` is driven by two outputs", SC_PADS[pad]);
-        diag_label(p->d, "`%s` drives `%s` here", NAMES[k], SC_PADS[pad]);
-        diag_note(p->d, "`%s` already drives `%s` (line %zu)", NAMES[i], SC_PADS[pad],
-                  prog->outputs[i].pad_at.line);
-        diag_help(p->d, "give each output its own pin: uo1 to uo7 or uio0 to uio7");
+    if (!pad_is_free(p, pad, v[OUT_PIN].at, NAMES[k]))
         return;
-    }
     out->pad = pad;
     out->pad_at = v[OUT_PIN].at;
     if (v[OUT_NAME].set)
@@ -563,6 +709,149 @@ static void parse_shf(Parser *p)
     }
 }
 
+static void parse_cnt(Parser *p)
+{
+    Value v[CNT_PARAMS];
+
+    read_params(p, "CNT_", CFG_CNT, CNT, CNT_PARAMS, v);
+}
+
+static void parse_match(Parser *p)
+{
+    Value v[MATCH_PARAMS];
+
+    p->set_up[USE_MATCH] = true;
+    if (!read_params(p, "MATCH_", CFG_MATCH, MATCH, MATCH_PARAMS, v))
+        return;
+    if (!v[MATCH_VAL].set)
+        missing_param(p, p->directive, "val", "`val` is the value SB is compared with, e.g. `val=0x7E`");
+    if (!v[MATCH_MASK].set)
+        missing_param(p, p->directive, "mask", "`mask` has a 1 for every bit to compare, e.g. `mask=0xFF`");
+}
+
+static void parse_pre(Parser *p)
+{
+    static const char *const NAMES[] = { "P0", "P1" };
+    static const char *const PREFIX[] = { "PRE0", "PRE1" };
+    Value v[PRE_PARAMS];
+    int k = read_object(p, ".pre", NAMES, COUNT(NAMES), p->pre_at);
+
+    if (k < 0 || !read_params(p, PREFIX[k], CFG_PRE + k, PRE, PRE_PARAMS, v))
+        return;
+    if (!v[PRE_EV].set)
+        missing_param(p, p->pre_at[k], "ev", "name the event that causes the jump, e.g. `ev=E1`");
+    else if (v[PRE_EV].value == PRE_EV_EXT)
+        use(p, USE_EXT, v[PRE_EV].at);
+    if (!v[PRE_VEC].set)
+        missing_param(p, p->pre_at[k], "vec", "name the state to jump to, e.g. `vec=ABORT`");
+    p->vec_label[k] = v[PRE_VEC].at;
+}
+
+static void parse_ext(Parser *p)
+{
+    Value v[EXT_PARAMS];
+
+    p->set_up[USE_EXT] = true;
+    if (read_params(p, "EXT_CFG", CFG_EXT, EXT, EXT_PARAMS, v) && !v[EXT_MASK].set)
+        missing_param(p, p->directive, "mask", "list the sources to watch, e.g. `mask=E0,T2P`");
+}
+
+static void parse_disp(Parser *p)
+{
+    Value v[DISP_PARAMS];
+
+    p->set_up[USE_DISP] = true;
+    if (!read_params(p, "DISP_CFG", CFG_DISP, DISP, DISP_PARAMS, v))
+        return;
+    if (!v[DISP_SRC].set)
+        missing_param(p, p->directive, "src", "name where the bits come from: SB, FBNEW, FAHEAD or IN");
+    if (!v[DISP_WIDTH].set) {
+        missing_param(p, p->directive, "width", "`width` is the number of bits: 2 for 4 targets, 3 for 8");
+        return;
+    }
+    int width = v[DISP_WIDTH].value;
+    p->disp_targets = 1 << width;
+    set_field(p, "DISP_CFG", ".WIDTH3", CFG_DISP, (uint16_t)((width == 3) << 6), width == 3 ? "1" : "0",
+              v[DISP_WIDTH].at.line);
+    if (v[DISP_BASE].value + width > 16) {
+        diag_error(p->d, "E0110", v[DISP_BASE].at, "`base` is out of range");
+        diag_label(p->d, "must be 0 to %d with `width=%d`", 16 - width, width);
+    }
+}
+
+static void parse_pat(Parser *p)
+{
+    static const char *const NAMES[] = { "P1", "P2", "P3", "P4", "P5" };
+    static const char *const OUTPUTS[] = { "O0", "O1", "O2", "O3", "O4", "O5" };
+    Param params[SC_OUTPUTS];
+    char fields[SC_OUTPUTS][32];
+    Value v[SC_OUTPUTS];
+    int k = read_object(p, ".pat", NAMES, COUNT(NAMES), p->pat_at);
+
+    if (k < 0)
+        return;
+    p->set_up[USE_PAT + k] = true;
+    // Each output has a word with its code in every pattern
+    for (int i = 0; i < SC_OUTPUTS; i++) {
+        snprintf(fields[i], sizeof fields[i], "%d.PAT%d", i, k + 1);
+        params[i] = (Param){ OUTPUTS[i], .field = fields[i], .word = i, .shift = 3 * k, .kind = CHOICE,
+                             .min = 1, .choices = SC_PIN_CODES + 1, .choice_count = 7 };
+    }
+    if (p->lx.tok.kind == TOK_END) {
+        unexpected(p, "the outputs to set, such as `O0=1`");
+        return;
+    }
+    read_params(p, "PATO", CFG_PAT, params, SC_OUTPUTS, v);
+}
+
+static void parse_tap(Parser *p)
+{
+    ScProgram *prog = p->prog;
+    Value v[TAP_PARAMS];
+
+    if (prog->sc % 2) {
+        diag_error(p->d, "E0204", p->directive, "`.tap` cannot be used on `sc%d`", prog->sc);
+        diag_help(p->d, "only sc0 and sc2 can send SA lanes straight to pins");
+        return;
+    }
+    if (!read_params(p, "TAP", 0, TAP, TAP_PARAMS, v))
+        return;
+    if (!v[TAP_PINS].set) {
+        missing_param(p, p->directive, "pins", "give the first pin and how many, e.g. `pins=uio0:8`");
+        return;
+    }
+    int pad = v[TAP_PINS].value, count = v[TAP_PINS].count;
+    int left = (SC_PADS[pad][1] == 'o' ? PAD_UIO0 : PAD_COUNT) - pad;
+    if (count > left) {
+        diag_error(p->d, "E0205", v[TAP_PINS].at, "not enough pins for %d lanes", count);
+        diag_label(p->d, "only %d pin%s from here on", left, left == 1 ? "" : "s");
+        return;
+    }
+    for (int i = 0; i < count; i++)
+        if (!pad_is_free(p, pad + i, v[TAP_PINS].at, ".tap"))
+            return;
+    prog->tap_pad = pad;
+    prog->tap_count = count;
+    prog->tap_at = v[TAP_PINS].at;
+}
+
+static void parse_sbit(Parser *p)
+{
+    static const char *const NAMES[] = { "SA", "SB" };
+    Span at;
+
+    if (!expect_word(p, "`SA` or `SB` after `.sbit`", &at))
+        return;
+    int k = find_name(at, NAMES, COUNT(NAMES));
+    if (k < 0) {
+        diag_error(p->d, "E0109", at, "`%.*s` is not a value for `.sbit`", SPAN(at));
+        suggest(p, at, NAMES, COUNT(NAMES));
+        return;
+    }
+    if (expect_end(p))
+        set_field(p, "SEQ_CFG", ".SBIT_SRC", CFG_SEQ, (uint16_t)(k << 13), NAMES[k], at.line);
+}
+
 static void parse_entry(Parser *p)
 {
     ScProgram *prog = p->prog;
@@ -581,12 +870,17 @@ static void parse_entry(Parser *p)
 static void parse_directive(Parser *p)
 {
     static const char *const NAMES[] = {
-        ".out", ".evu", ".tmr", ".shf", ".entry",
+        ".out", ".evu", ".tmr", ".shf", ".pre", ".pat", ".entry",
+        ".cnt", ".match", ".ext", ".disp", ".tap", ".sbit",
         // known, but not in this version
-        ".cnt", ".match", ".pre", ".ext", ".disp", ".pat", ".tap", ".sbit", ".split", ".base",
-        ".core", ".include",
+        ".split", ".base", ".core", ".include",
     };
-    static void (*const PARSE[])(Parser *) = { parse_out, parse_evu, parse_tmr, parse_shf, parse_entry };
+    static void (*const PARSE[])(Parser *) = {
+        parse_out, parse_evu, parse_tmr, parse_shf, parse_pre, parse_pat, parse_entry,
+        parse_cnt, parse_match, parse_ext, parse_disp, parse_tap, parse_sbit,
+    };
+    enum { FIRST_ONCE = 7 };            // from here on a directive has no object: one line each
+    _Static_assert(COUNT(PARSE) <= MAX_DIRECTIVES, "once_at is too small");
     Span at = p->lx.tok.at;
     int i = find_name(at, NAMES, COUNT(NAMES));
 
@@ -594,12 +888,25 @@ static void parse_directive(Parser *p)
     if (i < 0) {
         diag_error(p->d, "E0102", at, "unknown directive `%.*s`", SPAN(at));
         suggest(p, at, NAMES, COUNT(NAMES));
-    } else if (i >= (int)COUNT(PARSE)) {
-        diag_error(p->d, "E0112", at, "`%s` is not supported yet", NAMES[i]);
-        diag_note(p->d, "this version supports .out, .evu, .tmr, .shf and .entry");
-    } else {
-        PARSE[i](p);
+        return;
     }
+    if (i >= (int)COUNT(PARSE)) {
+        diag_error(p->d, "E0112", at, "`%s` is not supported yet", NAMES[i]);
+        diag_note(p->d, "this version assembles one sub-core with its own 16 states");
+        return;
+    }
+    if (i >= FIRST_ONCE) {
+        if (p->once_at[i].line) {
+            diag_error(p->d, "E0113", at, "`%s` is given twice", NAMES[i]);
+            diag_note(p->d, "the first one is on line %zu", p->once_at[i].line);
+            diag_help(p->d, "put everything on one line");
+            return;
+        }
+        p->once_at[i] = at;
+    }
+    p->directive = at;
+    p->object = NAMES[i];
+    PARSE[i](p);
 }
 
 // ---- States: `LABEL : COND ? T : F | actions` or `LABEL : -> T | actions`
@@ -626,10 +933,6 @@ static bool add_pin_action(Parser *p, ScState *s, Actions *a, Span at, int osel,
 
 static bool add_micro_op(Parser *p, ScState *s, Actions *a, Span at, int op)
 {
-    if (op == OP_DISP) {
-        diag_error(p->d, "E0112", at, "`DISP` is not supported yet");
-        return false;
-    }
     if (a->op_count == 2) {
         diag_error(p->d, "E0402", at, "a state can only have two micro-ops");
         diag_label(p->d, "third micro-op");
@@ -648,6 +951,10 @@ static bool add_micro_op(Parser *p, ScState *s, Actions *a, Span at, int op)
         return false;
     }
     s->ops[a->op_count++] = (uint8_t)op;
+    if (op == OP_DISP) {
+        s->disp_at = at;
+        use(p, USE_DISP, at);
+    }
     return true;
 }
 
@@ -702,8 +1009,8 @@ static bool parse_action(Parser *p, ScState *s, Actions *a)
         return true;
     }
     if (at.len == 4 && memcmp(text, "PAT", 3) == 0 && text[3] >= '1' && text[3] <= '5') {
-        diag_error(p->d, "E0112", at, "`%.*s` is not supported yet", SPAN(at));
-        return false;
+        use(p, USE_PAT + text[3] - '1', at);
+        return add_pin_action(p, s, a, at, OSEL_GROUP, text[3] - '0');
     }
 
     int op = find_name(at, SC_MICRO_OPS, 32);
@@ -765,6 +1072,8 @@ static void parse_state(Parser *p)
         s->cond = (uint8_t)c;
         if (c >= 16)
             warn_host_input(p, c - 16, cond);
+        if (c == COND_MATCH || c == COND_EXT)
+            use(p, c == COND_MATCH ? USE_MATCH : USE_EXT, cond);
         if (!expect_punct(p, '?', "`?` after the condition") ||
             !expect_label(p, "the label to go to if the condition is true", &t) ||
             !expect_punct(p, ':', "`:` and the label to go to if the condition is false") ||
@@ -820,24 +1129,74 @@ static bool resolve(Parser *p, Span label, uint8_t *number)
     return false;
 }
 
+static void check_disp(Parser *p, const ScState *s)
+{
+    int n = p->disp_targets, over = n ? s->t % n : 0;
+
+    if (s->t != s->f) {
+        diag_error(p->d, "E0408", s->disp_at, "a state with `DISP` cannot have a condition");
+        diag_help(p->d, "write it as `%.*s : -> %.*s | DISP`", SPAN(s->label), SPAN(s->t_label));
+        return;
+    }
+    if (!over)
+        return;
+    diag_error(p->d, "E0409", s->t_label, "the first target of `DISP` must have a number divisible by %d", n);
+    diag_label(p->d, "this is state %d", s->t);
+    diag_note(p->d, "`DISP` puts its bits in the low bits of the state number");
+    if (s->t - over + n < SC_ROWS)
+        diag_help(p->d, "reorder the states so that `%.*s` is state %d or %d", SPAN(s->t_label),
+                  s->t - over, s->t - over + n);
+    else
+        diag_help(p->d, "reorder the states so that `%.*s` is state %d", SPAN(s->t_label), s->t - over);
+}
+
+// Using something no directive sets up would do nothing, or always the same.
+static void check_uses(Parser *p)
+{
+    static const char *const DIRECTIVES[USES] = {
+        ".match val=0x7E mask=0xFF", ".ext mask=E0", ".disp src=SB base=0 width=2",
+        ".pat P1 O0=1", ".pat P2 O0=1", ".pat P3 O0=1", ".pat P4 O0=1", ".pat P5 O0=1",
+    };
+
+    for (int i = 0; i < USES; i++) {
+        if (!p->used_at[i].line || p->set_up[i])
+            continue;
+        diag_error(p->d, "E0407", p->used_at[i], "`%.*s` is used but not set up", SPAN(p->used_at[i]));
+        diag_help(p->d, "add a line such as `%s`", DIRECTIVES[i]);
+    }
+}
+
 static void check_program(Parser *p)
 {
     ScProgram *prog = p->prog;
 
     for (size_t i = 0; i < prog->state_count; i++) {
         ScState *s = &prog->states[i];
-        resolve(p, s->t_label, &s->t);
+        bool known = resolve(p, s->t_label, &s->t);
         // `-> X` has the same label twice: report it once
         if (s->f_label.col == s->t_label.col)
             s->f = s->t;
         else
-            resolve(p, s->f_label, &s->f);
+            known &= resolve(p, s->f_label, &s->f);
+        if (known && s->disp_at.line)
+            check_disp(p, s);
     }
     if (resolve(p, prog->entry_label, &prog->entry)) {
-        char value[12];
+        char value[4];
         snprintf(value, sizeof value, "%u", prog->entry);
         set_field(p, "SEQ_CFG", ".ENTRY", CFG_SEQ, prog->entry, value, prog->entry_label.line);
     }
+
+    for (int k = 0; k < 2; k++) {
+        uint8_t vector;
+        char value[4];
+        if (!resolve(p, p->vec_label[k], &vector))
+            continue;
+        snprintf(value, sizeof value, "%u", vector);
+        set_field(p, k ? "PRE1" : "PRE0", ".VECTOR", CFG_PRE + k, (uint16_t)(vector << PRE_VECTOR_SHIFT),
+                  value, p->vec_label[k].line);
+    }
+    check_uses(p);
 
     if (prog->state_count > SC_ROWS) {
         size_t extra = prog->state_count - SC_ROWS;
