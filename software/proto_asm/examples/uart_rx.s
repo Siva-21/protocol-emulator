@@ -10,6 +10,6 @@ CHK  : T2P  ? VAL  : CHK
 VAL  : ui3  ? IDLE : DATA
 DATA : SBD  ? STOP : DATA  | T1.GO, SB.ARM
 STOP : T1P  ? SCHK : STOP
-SCHK : ui3  ? OK   : FERR
+SCHK : ui3  ? OK   : FERR  | T1.STOP
 OK   : -> IDLE             | SB.PUSH
 FERR : -> IDLE             | SB.PUSH, MARK
