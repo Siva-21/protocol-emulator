@@ -53,6 +53,15 @@ static void add_label(StrBuf *json, Span label)
     str_add(json, "\"%.*s\"", SPAN(label));
 }
 
+// `,"name":"TX"`, or nothing if the source gives no name.
+static void add_name(StrBuf *json, Span name)
+{
+    if (!name.line)
+        return;
+    str_add(json, ",\"name\":");
+    add_label(json, name);
+}
+
 // The keys and their order are fixed by image_format.md §7.
 static void write_metadata(const ScProgram *prog, const Diag *d, const char *pad_lines, Image *img)
 {
@@ -92,8 +101,10 @@ static void write_metadata(const ScProgram *prog, const Diag *d, const char *pad
             continue;
         str_add(&json, "%s\"O%d\":{\"pad\":", separator, k);
         str_add(&json, out->pad < 0 ? "null" : "\"%s\"", out->pad < 0 ? "" : SC_PADS[out->pad]);
-        str_add(&json, ",\"mode\":\"%s\",\"idle\":%u,\"init\":\"%s\"}", MODES[out->mode], out->idle,
+        str_add(&json, ",\"mode\":\"%s\",\"idle\":%u,\"init\":\"%s\"", MODES[out->mode], out->idle,
                 INITS[out->init]);
+        add_name(&json, out->name);
+        str_add(&json, "}");
         separator = ",";
     }
     for (size_t i = 0; i < prog->field_count; i++) {
@@ -101,10 +112,13 @@ static void write_metadata(const ScProgram *prog, const Diag *d, const char *pad
         bool event = f->word >= CFG_EVU && f->word < CFG_EVU + 4;
         if (!(event || f->word == CFG_SB) || !strstr(f->name, ".PIN"))
             continue;
-        if (event)
-            str_add(&json, "%s\"E%d\":{\"pin\":\"%s\"}", separator, f->word - CFG_EVU, f->value);
-        else
+        if (event) {
+            str_add(&json, "%s\"E%d\":{\"pin\":\"%s\"", separator, f->word - CFG_EVU, f->value);
+            add_name(&json, prog->event_names[f->word - CFG_EVU]);
+            str_add(&json, "}");
+        } else {
             str_add(&json, "%s\"SB\":{\"pin\":\"%s\"}", separator, f->value);
+        }
         separator = ",";
     }
 

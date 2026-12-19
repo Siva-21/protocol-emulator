@@ -50,7 +50,7 @@ def read_image(data):
     return memory, json.loads(data[meta_at:])
 
 
-def assemble(source, sc=0):
+def assemble_all(source, sc=0):
     with tempfile.NamedTemporaryFile("w", suffix=".s") as f:
         f.write(source)
         f.flush()
@@ -58,7 +58,11 @@ def assemble(source, sc=0):
     if r.returncode:
         print(r.stderr.decode())
         raise SystemExit(f"FAIL: did not assemble:\n{source}")
-    return read_image(r.stdout)[0]
+    return read_image(r.stdout)
+
+
+def assemble(source, sc=0):
+    return assemble_all(source, sc)[0]
 
 
 def state_word(memory, number=0, sc=0):
@@ -163,7 +167,23 @@ for name, (states, config, pads) in EXAMPLES.items():
     check(f"{name} again", run("--core", "sc0", path, "-o", "-").stdout, r.stdout)
     check(f"{name} T1_PER", meta["config"]["sc0"]["T1_PER"], 433)
 check("FERR", meta["symbols"]["sc0"]["FERR"], 7)
-check("RX pins", meta["pins"]["sc0"], {"E0": {"pin": "ui3"}, "SB": {"pin": "ui3"}})
+check("RX pins", meta["pins"]["sc0"], {"E0": {"pin": "ui3", "name": "RX"}, "SB": {"pin": "ui3"}})
+check("RX RST_EN", meta["config"]["sc0"]["T2_CTL.RST_EN"], 1)
+
+# Names change the metadata only; one pin may carry its name in two directives
+NAMED = """.out O0 pin=uio0 mode=od idle=1{0}
+.out O1 pin=uo1
+.evu E1 pin=uio0 edge=fall qual=uio1:1{0}
+A : -> A
+"""
+plain, _ = assemble_all(NAMED.format(""))
+named, meta = assemble_all(NAMED.format(" name=SDA"))
+check("names leave the words alone", named, plain)
+check("named pins", meta["pins"]["sc0"], {
+    "O0": {"pad": "uio0", "mode": "od", "idle": 1, "init": "IDLE", "name": "SDA"},
+    "O1": {"pad": "uo1", "mode": "pp", "idle": 0, "init": "IDLE"},
+    "E1": {"pin": "uio0", "name": "SDA"}})
+check("QEN", meta["config"]["sc0"]["EVU1.QEN"], 1)
 
 
 # ---- 3. Messages
