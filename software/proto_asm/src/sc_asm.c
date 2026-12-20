@@ -16,6 +16,11 @@ typedef struct {
     Span       tmr_at[2], evu_at[4], shf_at[2];     // earlier directives, to find repeats
     bool       lane_set[SC_OUTPUTS];
     int        sa_lanes;
+    struct {
+        Span        at;
+        const char *pin;
+    }          names[SC_OUTPUTS + SC_EVENTS];       // every `name=` so far
+    int        name_count;
 } Parser;
 
 // ---- Tokens
@@ -123,7 +128,7 @@ static void warn_host_input(Parser *p, int input, Span at)
 
 // ---- Directives: `.name object key=value ...`
 
-typedef enum { NUMBER, CHOICE, INPUT_PIN, OUTPUT_PIN, QUALIFIER } ParamKind;
+typedef enum { NUMBER, CHOICE, INPUT_PIN, OUTPUT_PIN, QUALIFIER, NAME } ParamKind;
 
 typedef struct {
     const char        *key;
@@ -134,6 +139,7 @@ typedef struct {
     const char *const *choices;     // CHOICE; stored as the position
     int                choice_count;
     uint16_t           enable;      // extra bits to set when the key is present
+    const char        *enable_field;    // their name in §4.11, if they have their own
 } Param;
 
 typedef struct {
@@ -147,7 +153,8 @@ typedef struct {
     .choice_count = COUNT(((const char *const[]){ __VA_ARGS__ }))
 #define SHIFT_EVENTS CHOICES("T1P", "T1C", "T2P", "T2C", "E0", "E1", "E2", "E3")
 
-enum { OUT_PIN, OUT_MODE, OUT_IDLE, OUT_INV, OUT_INIT, OUT_AUX, OUT_LANE, OUT_OE, OUT_PARAMS };
+enum { OUT_PIN, OUT_MODE, OUT_IDLE, OUT_INV, OUT_INIT, OUT_AUX, OUT_LANE, OUT_OE, OUT_NAME,
+       OUT_PARAMS };
 static const Param OUT[OUT_PARAMS] = {
     [OUT_PIN]  = { "pin",  .kind = OUTPUT_PIN },
     [OUT_MODE] = { "mode", CHOICES("pp", "od") },
@@ -158,15 +165,18 @@ static const Param OUT[OUT_PARAMS] = {
                    CHOICES("CLK1", "CLK2", "MANCH", "NPART", "SBBIT", "E0LVL", "E1LVL", "ZERO") },
     [OUT_LANE] = { "lane", .field = ".LANE", .shift = 7, .max = 7 },
     [OUT_OE]   = { "oe",   .field = ".OE_LANE", .enable = 1 << 10, CHOICES("lane") },
+    [OUT_NAME] = { "name", .kind = NAME },
 };
 enum { INIT_Z = 3, AUX_NPART = 3 };
 
-enum { EVU_PIN, EVU_EDGE, EVU_STICKY, EVU_QUAL, EVU_PARAMS };
+enum { EVU_PIN, EVU_EDGE, EVU_STICKY, EVU_QUAL, EVU_NAME, EVU_PARAMS };
 static const Param EVU[EVU_PARAMS] = {
     [EVU_PIN]    = { "pin",    .field = ".PIN", .shift = 0, .kind = INPUT_PIN },
     [EVU_EDGE]   = { "edge",   .field = ".MODE", .shift = 4, CHOICES("level", "rise", "fall", "both") },
     [EVU_STICKY] = { "sticky", .field = ".STICKY", .shift = 6, .max = 1 },
-    [EVU_QUAL]   = { "qual",   .field = ".QPIN", .shift = 8, .kind = QUALIFIER, .enable = 1 << 7 },
+    [EVU_QUAL]   = { "qual",   .field = ".QPIN", .shift = 8, .kind = QUALIFIER, .enable = 1 << 7,
+                     .enable_field = ".QEN" },
+    [EVU_NAME]   = { "name",   .kind = NAME },
 };
 
 // Word offsets 0 PER, 1 CMP, 2 CTL, 3 FRAC (T1 only)
@@ -177,6 +187,7 @@ static const Param TMR[TMR_PARAMS] = {
     [TMR_RLD]     = { "rld",     .field = "_CTL.RLD", .word = 2, .shift = 0, .max = 15 },
     [TMR_PSC]     = { "psc",     .field = "_CTL.PSC", .word = 2, .shift = 4, .max = 3 },
     [TMR_RST]     = { "rst",     .field = "_CTL.RST_SEL", .word = 2, .shift = 7, .enable = 1 << 6,
+                      .enable_field = "_CTL.RST_EN",
                       CHOICES("E0", "E1", "E2", "E3", "OTHERP", "OTHERC") },
     [TMR_ONESHOT] = { "oneshot", .field = "_CTL.ONESHOT", .word = 2, .shift = 10, .max = 1 },
     [TMR_GATE]    = { "gate",    .field = "_CTL.GATE", .word = 2, .shift = 11, .max = 1 },
@@ -257,7 +268,7 @@ static bool read_output(Parser *p, Span at, int *pad)
     return false;
 }
 
-static void set_field(Parser *p, const char *object, const Param *param, int word, uint16_t bits,
+static void set_field(Parser *p, const char *object, const char *field, int word, uint16_t bits,
                       const char *value, size_t line)
 {
     ScProgram *prog = p->prog;
@@ -268,7 +279,7 @@ static void set_field(Parser *p, const char *object, const Param *param, int wor
     ScField *f = &prog->fields[prog->field_count++];
     f->word = word;
     f->line = line;
-    snprintf(f->name, sizeof f->name, "%s%s", object, param->field);
+    snprintf(f->name, sizeof f->name, "%s%s", object, field);
     snprintf(f->value, sizeof f->value, "%s", value);
 }
 
@@ -355,10 +366,20 @@ static bool read_params(Parser *p, const char *object, int base, const Param *pa
             snprintf(text, sizeof text, "%s%s", SC_INPUTS[value],
                      param->kind == INPUT_PIN ? "" : level ? ":1" : ":0");
             break;
+        case NAME:
+            if (!is_label(at)) {
+                diag_error(p->d, "E0109", at, "`%.*s` is not a valid name", SPAN(at));
+                diag_help(p->d, "a name starts with a letter or `_` and has only letters, digits and `_`");
+                ok = false;
+                continue;
+            }
+            break;
         }
         values[i] = (Value){ true, value, at };
+        if (param->enable_field)
+            set_field(p, object, param->enable_field, base + param->word, param->enable, "1", at.line);
         if (param->field)
-            set_field(p, object, param, base + param->word,
+            set_field(p, object, param->field, base + param->word,
                       (uint16_t)(bits << param->shift | param->enable), text, at.line);
     }
     return ok;
@@ -396,6 +417,25 @@ static void missing_param(Parser *p, Span at, const char *key, const char *why)
     diag_help(p->d, "%s", why);
 }
 
+// Record the name of a pin. Two directives may share a name only if they use
+// the same pin, e.g. an output and an event unit on an I2C data line.
+static void add_name(Parser *p, Span at, const char *pin)
+{
+    for (int i = 0; i < p->name_count; i++) {
+        Span other = p->names[i].at;
+        if (other.len != at.len || memcmp(span_text(other), span_text(at), at.len) != 0 ||
+            strcmp(p->names[i].pin, pin) == 0)
+            continue;
+        diag_error(p->d, "E0203", at, "the name `%.*s` is used for two pins", SPAN(at));
+        diag_label(p->d, "names `%s` here", pin);
+        diag_note(p->d, "it already names `%s` (line %zu)", p->names[i].pin, other.line);
+        diag_help(p->d, "give each pin its own name");
+        return;
+    }
+    p->names[p->name_count].at = at;
+    p->names[p->name_count++].pin = pin;
+}
+
 static void parse_out(Parser *p)
 {
     static const char *const NAMES[] = { "O0", "O1", "O2", "O3", "O4", "O5" };
@@ -418,8 +458,12 @@ static void parse_out(Parser *p)
     out->idle = (uint8_t)v[OUT_IDLE].value;
     out->init = (uint8_t)v[OUT_INIT].value;
     p->lane_set[k] = v[OUT_LANE].set;
-    if (!v[OUT_PIN].set)
-        return;                         // an output without a pin is allowed (§7.10)
+    out->name = v[OUT_NAME].at;
+    if (!v[OUT_PIN].set) {              // an output without a pin is allowed (§7.10)
+        if (v[OUT_NAME].set)
+            missing_param(p, out->at, "pin", "`name` is the name of the pin: add `pin=`, or remove `name=`");
+        return;
+    }
 
     int pad = v[OUT_PIN].value;
     for (int i = 0; i < SC_OUTPUTS; i++) {
@@ -434,6 +478,8 @@ static void parse_out(Parser *p)
     }
     out->pad = pad;
     out->pad_at = v[OUT_PIN].at;
+    if (v[OUT_NAME].set)
+        add_name(p, v[OUT_NAME].at, SC_PADS[pad]);
 
     bool is_uo = SC_PADS[pad][2] != 'o';
     if (is_uo && (out->mode || out->init == INIT_Z)) {
@@ -453,8 +499,13 @@ static void parse_evu(Parser *p)
 
     if (k < 0 || !read_params(p, PREFIX[k], CFG_EVU + k, EVU, EVU_PARAMS, v))
         return;
-    if (!v[EVU_PIN].set)
+    if (!v[EVU_PIN].set) {
         missing_param(p, p->evu_at[k], "pin", "name the input pin to watch, e.g. `pin=ui3`");
+        return;
+    }
+    p->prog->event_names[k] = v[EVU_NAME].at;
+    if (v[EVU_NAME].set)
+        add_name(p, v[EVU_NAME].at, SC_INPUTS[v[EVU_PIN].value]);
 }
 
 static void parse_tmr(Parser *p)
@@ -783,10 +834,9 @@ static void check_program(Parser *p)
             resolve(p, s->f_label, &s->f);
     }
     if (resolve(p, prog->entry_label, &prog->entry)) {
-        static const Param ENTRY = { .field = ".ENTRY" };
         char value[12];
         snprintf(value, sizeof value, "%u", prog->entry);
-        set_field(p, "SEQ_CFG", &ENTRY, CFG_SEQ, prog->entry, value, prog->entry_label.line);
+        set_field(p, "SEQ_CFG", ".ENTRY", CFG_SEQ, prog->entry, value, prog->entry_label.line);
     }
 
     if (prog->state_count > SC_ROWS) {

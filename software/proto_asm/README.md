@@ -16,7 +16,7 @@ make test                                               needs Python 3, standard
 | | v0.1 |
 |---|---|
 | States | all conditions, all pin actions except `PAT1`–`PAT5`, all micro-ops except `DISP` |
-| Directives | `.out`, `.evu`, `.tmr`, `.shf`, `.entry` |
+| Directives | `.out`, `.evu`, `.tmr`, `.shf`, `.entry`; `.out` and `.evu` take an optional `name=` for the pin |
 | Not yet | `.cnt`, `.match`, `.pre`, `.ext`, `.disp`, `.pat`, `.tap`, `.sbit`, `.split`, `.base`, `.core`, `.include`, the main core |
 
 Anything not supported yet is reported as error `E0112`, never skipped.

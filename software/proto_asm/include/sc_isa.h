@@ -9,6 +9,7 @@
 #define SC_CFG_WORDS 34
 #define SC_ROWS      16
 #define SC_OUTPUTS   6
+#define SC_EVENTS    4
 #define PAD_COUNT    15
 
 extern const char *const SC_CONDITIONS[32];     // §4.3
