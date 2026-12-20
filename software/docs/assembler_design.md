@@ -126,6 +126,60 @@ includes as well.
 - Programmers use labels, not numbers. The numbers appear in the listing, and in the error
   markers a sub-core sends (§3.3).
 
+### 3.7 Main-core language (proposed 2026-12-20, not implemented yet)
+
+The instructions and their encoding are fixed by the chip: Appendix A of the Main Subsystem
+implementation specification. The architecture defines no directives, and its reference
+assembler (`mc11.py`) has none: constants are passed in from Python. This section fills the gap with the
+usual names of RISC assemblers (GNU, RISC-V). It is only about the language: nothing here
+changes the chip or the Image format.
+
+```
+.equ  FIFO_SPACE, 1             ; WAIT bit: sc0 FIFO A has space
+.equ  LEN, 9
+
+start:  LA   r1, 0x1000         ; sc0 window
+        LA   r2, msg
+        LI   r3, LEN
+loop:   LD   r4, [r2+0]
+        LI   r5, FIFO_SPACE
+        WAIT r5, r5
+        ST   r4, [r1+4]         ; push into sc0 FIFO A
+        ADDI r2, r2, 1
+        ADDI r3, r3, -1
+        BNE  r3, r0, loop
+        HALT
+
+msg:    .word '1', '2', '3', '4', '5', '6', '7', '8', '9'
+
+.org 0x180
+rx:     .space 64               ; buffer for the host
+```
+
+**Lines.** `label: INSTRUCTION operands ; comment`. A label may stand on its own line. Instructions
+are written as in Appendix A and the reference assembler, e.g. `SHI r6, r4, SRL 4` and
+`LD r4, [r2+5]`, so its programs assemble unchanged once their constants are written as `.equ`.
+
+| Directive | Meaning |
+|---|---|
+| `.equ NAME, value` | Names a number. It takes no memory. |
+| `.word v, v, ...` | One 16-bit word for each value. |
+| `.byte v, v, ...` | Two bytes to a word, low byte first, as `LDB` reads them. An odd last byte is followed by 0. |
+| `.ascii "text"` | The characters as `.byte`. No 0 is added at the end. |
+| `.space n` | `n` words of 0, e.g. for a buffer. |
+| `.org address` | Continue at this word address. Only forwards: going back is an error. |
+
+| Rule |
+|---|
+| The program starts at address 0: the chip always starts the main core there. Code and data follow in the order they are written. |
+| A label is a **word** address. `LDB` and `STB` take a byte address, which is `label*2`. |
+| A value is a number (`10`, `0x1F`, `-1`), a character (`'A'`), an `.equ` name, a label, or these joined with `+`, `-` and `*`. |
+| `sc0.FERR` is the state number of a sub-core label (§3.3). |
+| `.equ` and labels may be used before the line that defines them, except in `.org` and `.space`. |
+| `LI` only reaches -256 to 255. `LA rd, value` loads any 16-bit value; it always becomes two instructions, `LI` (low byte) and `LIH` (high byte). It is the only instruction that is not one word. |
+| A value or a jump that does not fit is an error, never cut off. `BEQ`, `BNE` and `BLTU` reach 32 words back and 31 forward from the next instruction. |
+| Register names for the chip's addresses (such as the CRC unit) come from an ordinary `.include` file of `.equ` lines, not from the assembler. |
+
 ## 4. Checks
 
 All checks run before anything is written. The list will grow as we find more.
@@ -289,7 +343,8 @@ the verification owner should agree to these too.
 
 ## 9. Open points
 
-- Main-core directives. The architecture defines the instructions but no way to place
-  data or name constants. To be designed before main-core work starts.
+- Main-core directives: §3.7 is a proposal, to be confirmed by the owner.
+- Where the host buffers are in SRAM, and how the host and the main core tell each other that data
+  is ready. It does not affect the assembler; main-core programs need it.
 - Input filters: the pin-layer specification says the assembler corrects timings for
   them, but the syntax has no filter directive.
