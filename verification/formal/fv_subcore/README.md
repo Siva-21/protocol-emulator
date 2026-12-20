@@ -3,14 +3,25 @@
 Formal (SymbiYosys) proofs for `subcore` in `src/sc_pair/` (one sub-core of a pair:
 32-bit state per clock, latch program bank, event units, timers, counter, SA / SB
 shifters, FIFO A / B, output stage). Spec:
-`docs/Implementation_spec/Subcore_Implementation_Specification.pdf` (v1.0, 15 Nov 2026).
+`docs/Implementation_spec/Subcore_Implementation_Specification.pdf` (v1.1, 17 Dec 2026).
 
-**Status (2026-12-15, RTL `e811967`): work in progress.** Properties coded from the approved
+**Status (2026-12-20, RTL `1b2f419`, Impl spec v1.1): work in progress.** Properties coded from the approved
 testplan ([testplan/subcore_fv_testplan.md](testplan/subcore_fv_testplan.md)): 184 asserts,
-35 assumes, 74 covers. Elaborated for IS_MASTER = 1 and 0. Runs not complete: bmc fails
-and the proofs time out. Issues so far:
-[q_o_toggles_b4_soft_rst](issues/q_o_toggles_b4_soft_rst/notes.md),
-[partner_step_runs_in_32_0](issues/partner_step_runs_in_32_0/notes.md), both open.
+36 assumes, 74 covers. Elaborated for IS_MASTER = 1 and 0. The bench is updated for RTL
+`1b2f419` (KAN-33, KAN-35) and KAN-38.
+
+**No failures observed; convergence is limited by compute.** Runs on 2026-12-20, on a 2 GB
+memory cap:
+- `bmc_m`, `bmc_p`: no failure through step 16 (8 clocks; stopped after 20 min).
+- All 8 split prove tasks (10 min each): no failed assert, no CEX. 52 asserts proved:
+  `prove_m_a` 20, `prove_m_b` 8, `prove_p_a1` 12, `prove_p_a2` 2, `prove_p_b` 10; the rest
+  are undetermined (timeout).
+- Split cover tasks (15 min each): results pending.
+
+Full runs (the limits in `fv_subcore.sby`, bmc depth 80) still need a machine with more
+memory. They also confirm that 3607 (KAN-38) no longer fails. Issues so far:
+[q_o_toggles_b4_soft_rst](issues/q_o_toggles_b4_soft_rst/notes.md) (RTL fixed, KAN-35),
+[partner_step_runs_in_32_0](issues/partner_step_runs_in_32_0/notes.md) (bench gap, KAN-38: assumption 3515 added).
 
 - 3101 (mirror of 2401 of fv_sysbus) has no code: the other targets' selects are not ports here.
 - SPLIT is never 3 (assumptions 3111 / 3510): SPLIT = 3 is not defined by any spec.

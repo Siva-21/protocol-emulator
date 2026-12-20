@@ -106,6 +106,9 @@ module fv_subcore_e2e
   logic [5:0]  fv_v, fv_oe, fv_q, fv_qoe;
   logic [7:0]  fv_tap;
   logic        fv_tap_oe;
+  // 1 from the clock after the first accepted CTRL.SOFT_RESET (flop below); until
+  // then q, qoe, taps and tap_oe are held at 0 (Impl spec v1.1 §4.13, D-SC-21)
+  logic        fv_srst_seen;
 
   // ---------------------------------------------------------------------------
   // Helper logic: bus access decode
@@ -231,21 +234,24 @@ module fv_subcore_e2e
       fv_e[k] = e;
     end
 
-    // SA lanes (SC-SA-02): LSB first lane j = sr[j]; MSB first lane j = sr[N-1-j];
-    // empty SA shows the underrun value (0, 1, hold; UDF = 3 reads as 1, P-5)
+    // SA lanes (SC-SA-02, Impl spec §4.8, j = 0..8): LSB first lane j = sr[j]; MSB first
+    // lane j = sr[N-1-j]; lanes j >= LANES read 0; empty SA shows the underrun value
+    // (0, 1, hold; UDF = 3 reads as 1, P-5), hold only for j < LANES. Lane 8 (OE_LANE on
+    // LANE = 7) is always >= LANES: 0 while valid, UDF[0] in underrun unless UDF = hold
     fv_sa_n = n_of(fv_sa_cfg);
     fv_sa_l = lanes_of(fv_sa_cfg[6:5]);
     fv_sb_n = n_of(fv_sb_cfg);
     fv_sb_l = lanes_of(fv_sb_cfg[6:5]);
     for (int j = 0; j < 8; j++) begin
-      if (!fv_sa_cfg[4]) fv_sa_grp[j] = fv_sa_sr[j];
-      else               fv_sa_grp[j] = (j < fv_sa_n) ? fv_sa_sr[4'(fv_sa_n - 5'd1 - 5'(j))] : 1'b0;
+      if (5'(j) >= fv_sa_l) fv_sa_grp[j] = 1'b0;
+      else if (!fv_sa_cfg[4]) fv_sa_grp[j] = fv_sa_sr[j];
+      else                  fv_sa_grp[j] = (j < fv_sa_n) ? fv_sa_sr[4'(fv_sa_n - 5'd1 - 5'(j))] : 1'b0;
       if (fv_sa_valid)                    fv_sa_lane[j] = fv_sa_grp[j];
-      else if (fv_sa_cfg[13:12] == 2'd2)  fv_sa_lane[j] = fv_sa_hold[j];
+      else if (fv_sa_cfg[13:12] == 2'd2)  fv_sa_lane[j] = (5'(j) < fv_sa_l) && fv_sa_hold[j];
       else if (fv_sa_cfg[13:12] == 2'd0)  fv_sa_lane[j] = 1'b0;
       else                                fv_sa_lane[j] = 1'b1;
     end
-    fv_sa_lane[8] = 1'b0;   // MODEL CHOICE: lane LANE+1 = 8 does not exist, reads 0
+    fv_sa_lane[8] = !fv_sa_valid && fv_sa_cfg[13:12] != 2'd2 && fv_sa_cfg[12];
   end
 
   // ---------------------------------------------------------------------------
@@ -451,7 +457,7 @@ module fv_subcore_e2e
   logic [2:0]  fv_err_set, fv_err_n, fv_ntf_set, fv_ntf_n;
   // Outputs
   logic [1:0]  fv_mode_n [0:5];
-  logic [5:0]  fv_v_n, fv_oe_n, fv_q_n, fv_qoe_n, fv_val_base;
+  logic [5:0]  fv_v_n, fv_oe_n, fv_q_n, fv_qoe_n, fv_val_base, fv_val_fin;
   logic [7:0]  fv_tap_n;
   logic        fv_tap_oe_n, fv_clk1, fv_clk2;
 
@@ -692,12 +698,17 @@ module fv_subcore_e2e
         3'd4: begin fv_mode_n[k] = MODE_VAL; fv_v_n[k] = !(fv_q[k] ^ fv_out[k][1]); fv_oe_n[k] = 1'b1; end
         3'd5: begin fv_mode_n[k] = MODE_SA;  fv_oe_n[k] = 1'b1; end
         3'd6: begin fv_mode_n[k] = MODE_AUX; fv_oe_n[k] = 1'b1; end
-        3'd7: case (fv_out[k][6:5])
-                2'd0: begin fv_mode_n[k] = MODE_VAL; fv_v_n[k] = fv_out[k][0]; fv_oe_n[k] = 1'b1; end
-                2'd1: begin fv_mode_n[k] = MODE_SA;  fv_oe_n[k] = 1'b1; end
-                2'd2: begin fv_mode_n[k] = MODE_AUX; fv_oe_n[k] = 1'b1; end
-                default: begin fv_mode_n[k] = MODE_VAL; fv_v_n[k] = fv_out[k][0]; fv_oe_n[k] = 1'b0; end
-              endcase
+        // 7: mode = INIT (SA -> SA, AUX -> AUX, else VAL), v = IDLE for every INIT,
+        // oe = INIT != Z (Impl spec §4.13)
+        3'd7: begin
+                fv_v_n[k] = fv_out[k][0];
+                case (fv_out[k][6:5])
+                  2'd0: begin fv_mode_n[k] = MODE_VAL; fv_oe_n[k] = 1'b1; end
+                  2'd1: begin fv_mode_n[k] = MODE_SA;  fv_oe_n[k] = 1'b1; end
+                  2'd2: begin fv_mode_n[k] = MODE_AUX; fv_oe_n[k] = 1'b1; end
+                  default: begin fv_mode_n[k] = MODE_VAL; fv_oe_n[k] = 1'b0; end
+                endcase
+              end
         default: ;
       endcase
     end
@@ -718,17 +729,28 @@ module fv_subcore_e2e
                        (fv_mode_n[k] == MODE_AUX) ? a : 1'b0;
     end
     // NPART: the inverse of output k xor 1's logical value of the same clock
-    // (SC-OUT-03). MODEL CHOICE: if both outputs of a pair use NPART (D-SC-20)
-    // the partner's value counts as 0.
+    // (SC-OUT-03). In index order k = 0..5 (Impl spec §4.13): output k xor 1 counts
+    // with its final value if k xor 1 < k, else with its value before NPART (0 for an
+    // NPART output). So a pair with both outputs on NPART (D-SC-20) gives output
+    // 2j = 1 and output 2j+1 = 0 (logical values).
     for (int k = 0; k < 6; k++) begin
       logic val;
-      if (fv_mode_n[k] == MODE_AUX && fv_out[k][4:2] == 3'd3) val = !fv_val_base[k ^ 1];
-      else                                                     val = fv_val_base[k];
+      if (fv_mode_n[k] == MODE_AUX && fv_out[k][4:2] == 3'd3)
+        val = ((k ^ 1) < k) ? !fv_val_fin[k ^ 1] : !fv_val_base[k ^ 1];
+      else
+        val = fv_val_base[k];
+      fv_val_fin[k] = val;
       fv_q_n[k]   = val ^ fv_out[k][1];
       fv_qoe_n[k] = (fv_mode_n[k] == MODE_SA && fv_out[k][10]) ? fv_sa_lane[4'(fv_out[k][9:7]) + 4'd1] : fv_oe_n[k];
     end
     fv_tap_n    = (IS_MASTER != 0) ? fv_sa_lane[7:0] : 8'd0;
     fv_tap_oe_n = (IS_MASTER != 0) ? fv_qoe_n[5] : 1'b0;
+    // Output hold (Impl spec v1.1 §4.13, D-SC-21): from rst_n to the first SOFT_RESET
+    // q, qoe, taps and tap_oe stay 0, applied after NPART; mode, v and oe are not
+    // held. The SOFT_RESET clock takes the §4.15 values (register update below).
+    if (!fv_srst_seen && !fv_c_srst) begin
+      fv_q_n = 6'd0; fv_qoe_n = 6'd0; fv_tap_n = 8'd0; fv_tap_oe_n = 1'b0;
+    end
   end
 
   // ---------------------------------------------------------------------------
@@ -870,7 +892,8 @@ module fv_subcore_e2e
           fv_q[k]   <= fv_out[k][0] ^ fv_out[k][1];
           fv_qoe[k] <= fv_out[k][6:5] != 2'd3;
         end
-        fv_tap <= 8'd0; fv_tap_oe <= 1'b0;
+        // taps 0, tap_oe = qoe[5] = (OUT5.INIT != Z) (Impl spec v1.1 §4.15, D-SC-22)
+        fv_tap <= 8'd0; fv_tap_oe <= (IS_MASTER != 0) && fv_out[5][6:5] != 2'd3;
       end
     end
   end
@@ -1011,8 +1034,8 @@ module fv_subcore_e2e
   assign fv_fa_cons_in_instr = 2'(32'(has_uop(fv_instr, U_SA_LOAD)) + 32'(has_uop(fv_instr, U_SA_SKIP)) +
                                   32'(has_uop(fv_instr, U_CNT_LDF)));
 
-  // Set at the edge ending the first SOFT_RESET write after reset (so 1 from W+1)
-  logic fv_srst_seen;
+  // Set at the edge ending the first SOFT_RESET write after reset (so 1 from W+1);
+  // declared with the output-stage registers
   always_ff @(posedge clk)
     if (!rst_n)         fv_srst_seen <= 1'b0;
     else if (fv_c_srst) fv_srst_seen <= 1'b1;
@@ -1238,6 +1261,15 @@ module fv_subcore_e2e
   asm_3111_no_split3: assume property(
     @(posedge clk) disable iff (!rst_n)
       (IS_MASTER != 0 && fv_wr_seq_cfg) -> (wdata_i[6:5] != 2'd3)
+  );
+
+  // (IS_MASTER = 0) m_split_i (the master's SEQ_CFG.SPLIT register) changes only in
+  // the clock after a SEQ_CFG write to the master. Master and partner share addr_i /
+  // wdata_i and req_i is one-hot, so this partner is not accessed in that clock
+  // (sc_pair: split_o = seq_cfg[6:5], req_i one-hot; SC-PRG-03, KAN-38)
+  asm_3515_m_split_change_needs_bus: assume property(
+    @(posedge clk) disable iff (!rst_n)
+      (IS_MASTER == 0 && $past(rst_n) && m_split_i != $past(m_split_i)) -> !$past(req_i)
   );
 
   // ---------------------------------------------------------------------------
@@ -1934,22 +1966,23 @@ module fv_subcore_e2e
 
   // Pin code values: 1 drives logical 0, 2 drives 1, 4 toggles the logical value, 5
   // follows the SA lane LANE, 6 follows the AUX source, 7 returns to the initial source
-  // with value IDLE; 3 keeps the value; q = logical value XOR INV (Architecture §4.4, §4.7, SC-OUT-01)
+  // with value IDLE; 3 keeps the value; q = logical value XOR INV (Architecture §4.4, §4.7, SC-OUT-01).
+  // Checked after the first SOFT_RESET: before it q is held at 0 (Impl spec v1.1 §4.13, D-SC-21)
   ast_3902_code1_drive_0: assert property(
     @(posedge clk) disable iff (!rst_n)
-      (fv_k_ok && fv_out1 && $past(fv_code_k == 3'd1 && !fv_c_srst)) -> (q_o[fv_k] == $past(fv_out_inv[fv_k]))
+      (fv_k_ok && fv_out1 && $past(fv_code_k == 3'd1 && !fv_c_srst && fv_srst_seen)) -> (q_o[fv_k] == $past(fv_out_inv[fv_k]))
   );
 
   // Code 2 drives logical 1: q = NOT INV (Architecture §4.4, §4.7, SC-OUT-01)
   ast_3902_code2_drive_1: assert property(
     @(posedge clk) disable iff (!rst_n)
-      (fv_k_ok && fv_out1 && $past(fv_code_k == 3'd2 && !fv_c_srst)) -> (q_o[fv_k] == !$past(fv_out_inv[fv_k]))
+      (fv_k_ok && fv_out1 && $past(fv_code_k == 3'd2 && !fv_c_srst && fv_srst_seen)) -> (q_o[fv_k] == !$past(fv_out_inv[fv_k]))
   );
 
-  // Code 4 toggles the output (Architecture §4.4, §4.7, SC-OUT-01)
+  // Code 4 toggles the output, after the first SOFT_RESET (Architecture §4.4, §4.7, SC-OUT-01, D-SC-21)
   ast_3902_code4_toggle: assert property(
     @(posedge clk) disable iff (!rst_n)
-      (fv_k_ok && fv_out1 && $past(fv_code_k == 3'd4 && !fv_c_srst)) -> (q_o[fv_k] == !$past(q_o[fv_k]))
+      (fv_k_ok && fv_out1 && $past(fv_code_k == 3'd4 && !fv_c_srst && fv_srst_seen)) -> (q_o[fv_k] == !$past(q_o[fv_k]))
   );
 
   // Any code: the output takes the modelled value one clock later (Architecture §4.4, §4.7, SC-OUT-01)
@@ -1993,10 +2026,11 @@ module fv_subcore_e2e
   // An output with AUX = NPART shows the inverse of the logical value of output
   // k XOR 1 of the same clock, changing on the same edge (SC-OUT-03, Architecture §4.7, D-SC-20).
   // q_o was loaded with q_n = val ^ INV using the INV of the previous clock (Impl spec
-  // §4.13), so the logical values are taken with that INV (fv_out_inv_q)
+  // §4.13), so the logical values are taken with that INV (fv_out_inv_q). Checked after the
+  // first SOFT_RESET: before it q is held at 0 (Impl spec v1.1 §4.13, D-SC-21)
   ast_3908_npart_inverse: assert property(
     @(posedge clk) disable iff (!rst_n)
-      (fv_k_ok && fv_out1 && $past(fv_out_npart[fv_k] && !fv_out_npart[fv_kp] && !fv_c_srst) &&
+      (fv_k_ok && fv_out1 && $past(fv_out_npart[fv_k] && !fv_out_npart[fv_kp] && !fv_c_srst && fv_srst_seen) &&
        fv_out_npart[fv_k] && !fv_out_npart[fv_kp]) ->
         ((q_o[fv_k] ^ fv_out_inv_q[fv_k]) == !(q_o[fv_kp] ^ fv_out_inv_q[fv_kp]))
   );
@@ -2068,10 +2102,10 @@ module fv_subcore_e2e
   );
 
   // (IS_MASTER = 1) the taps show the underrun value while SA is empty (SC-SA-02, Impl spec §8.1 P-5,
-  // Architecture §4.6 SA)
+  // Architecture §4.6 SA), after the first SOFT_RESET (taps held at 0 before it, D-SC-21)
   ast_3828_sa_underrun_on_taps: assert property(
     @(posedge clk) disable iff (!rst_n)
-      (IS_MASTER != 0 && fv_out1 && $past(!fv_sa_valid && !fv_c_srst)) -> (tap_o == $past(fv_sa_lane[7:0]))
+      (IS_MASTER != 0 && fv_out1 && $past(!fv_sa_valid && !fv_c_srst && fv_srst_seen)) -> (tap_o == $past(fv_sa_lane[7:0]))
   );
 
   // ---------------------------------------------------------------------------
@@ -2086,11 +2120,12 @@ module fv_subcore_e2e
   );
 
   // Pin code drive enables: 1, 2, 4, 5 and 6 drive, 3 releases, 7 drives unless the
-  // initial source is Z (Architecture §4.4, SC-OUT-01)
+  // initial source is Z (Architecture §4.4, SC-OUT-01). The driving codes are checked after
+  // the first SOFT_RESET: before it qoe is held at 0 (Impl spec v1.1 §4.13, D-SC-21)
   ast_3903_drive_codes: assert property(
     @(posedge clk) disable iff (!rst_n)
       (fv_k_ok && fv_out1 && $past((fv_code_k == 3'd1 || fv_code_k == 3'd2 || fv_code_k == 3'd4 ||
-                                    fv_code_k == 3'd6) && !fv_c_srst)) -> qoe_o[fv_k]
+                                    fv_code_k == 3'd6) && !fv_c_srst && fv_srst_seen)) -> qoe_o[fv_k]
   );
 
   // Code 3 releases the output (Architecture §4.4, SC-OUT-01)
@@ -2099,17 +2134,22 @@ module fv_subcore_e2e
       (fv_k_ok && fv_out1 && $past(fv_code_k == 3'd3 && !fv_c_srst)) -> !qoe_o[fv_k]
   );
 
-  // Code 7 drives unless the initial source is Z (Architecture §4.4, SC-OUT-01)
+  // Code 7 drives unless the initial source is Z, after the first SOFT_RESET (Architecture §4.4, SC-OUT-01, D-SC-21).
+  // Excluded: INIT = SA with OE_LANE in the code's clock (code 7 sets mode = INIT, so qoe comes
+  // from SA lane LANE + 1; checked by 3909). The configuration of the code's clock counts: qoe
+  // is registered from it
   ast_3903_idle_code: assert property(
     @(posedge clk) disable iff (!rst_n)
-      (fv_k_ok && fv_out1 && $past(fv_code_k == 3'd7 && !fv_c_srst) && !fv_out_oe_lane[fv_k]) ->
+      (fv_k_ok && fv_out1 && $past(fv_code_k == 3'd7 && !fv_c_srst && fv_srst_seen &&
+                    !(fv_out[fv_k][6:5] == 2'd1 && fv_out[fv_k][10]))) ->
         (qoe_o[fv_k] == !$past(fv_out_init_z[fv_k]))
   );
 
-  // Code 5 drives (without OE_LANE) (Architecture §4.4, SC-OUT-01)
+  // Code 5 drives (without OE_LANE in the code's clock), after the first SOFT_RESET (Architecture §4.4,
+  // SC-OUT-01, D-SC-21)
   ast_3903_sa_code_drives: assert property(
     @(posedge clk) disable iff (!rst_n)
-      (fv_k_ok && fv_out1 && $past(fv_code_k == 3'd5 && !fv_c_srst) && !fv_out_oe_lane[fv_k]) -> qoe_o[fv_k]
+      (fv_k_ok && fv_out1 && $past(fv_code_k == 3'd5 && !fv_c_srst && fv_srst_seen && !fv_out[fv_k][10])) -> qoe_o[fv_k]
   );
 
   // An output in SA mode with OE_LANE takes its drive enable from SA lane LANE + 1 in
@@ -2125,10 +2165,11 @@ module fv_subcore_e2e
 
   // SA data integrity: LSB first, lane j shows word bit j; MSB first, lane j shows bit
   // N - 1 - j; each shift moves LANES bits; a word shows bits N-1..0 only. Checked on
-  // tap_o (all 8 lanes, IS_MASTER = 1) and on q_o (outputs in SA mode) (SC-SA-02, Architecture §4.6 SA)
+  // tap_o (all 8 lanes, IS_MASTER = 1) and on q_o (outputs in SA mode) (SC-SA-02, Architecture §4.6 SA).
+  // tap_o is checked after the first SOFT_RESET: before it the taps are held at 0 (D-SC-21)
   ast_3826_sa_lanes_on_taps: assert property(
     @(posedge clk) disable iff (!rst_n)
-      (IS_MASTER != 0 && fv_out1 && $past(fv_sa_valid && !fv_c_srst)) -> (tap_o == $past(fv_sa_lane[7:0]))
+      (IS_MASTER != 0 && fv_out1 && $past(fv_sa_valid && !fv_c_srst && fv_srst_seen)) -> (tap_o == $past(fv_sa_lane[7:0]))
   );
 
   // Outputs in SA mode show their lane (SC-SA-02, Architecture §4.6 SA)
@@ -2144,10 +2185,12 @@ module fv_subcore_e2e
       (IS_MASTER != 0) -> (tap_o == fv_tap)
   );
 
-  // (IS_MASTER = 1) CTRL.SOFT_RESET clears tap_o and tap_oe_o at the edge ending W (Impl spec §4.15)
+  // (IS_MASTER = 1) CTRL.SOFT_RESET clears tap_o and sets tap_oe_o = (OUT5.INIT != Z), the same
+  // value as qoe_o[5], at the edge ending W (Impl spec v1.1 §4.15, D-SC-22, KAN-33)
   ast_3913_soft_reset_clears_taps: assert property(
     @(posedge clk) disable iff (!rst_n)
-      (IS_MASTER != 0 && fv_out1 && $past(fv_c_srst)) -> (tap_o == 8'd0 && !tap_oe_o)
+      (IS_MASTER != 0 && fv_out1 && $past(fv_c_srst)) ->
+        (tap_o == 8'd0 && tap_oe_o == $past(!fv_out_init_z[5]))
   );
 
   // ---------------------------------------------------------------------------

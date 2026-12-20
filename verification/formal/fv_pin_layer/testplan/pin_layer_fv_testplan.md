@@ -49,7 +49,7 @@
 | `docs/Architecture_spec/Protocol-Emulator-Architecture-1.0.pdf` ("Architecture") | 1.0, frozen 27 Oct 2026 (golden reference for behaviour) | §3 pin layer outputs and inputs; §6.3 register map and pad source codes; §6.5 bring-up |
 | `docs/Integration_spec/Top_level_Integration_Specification_v1.pdf` ("Integration spec") | v1.0, 15 Nov 2026 | §3.1 TT pins, §3.4 requirements on the blocks, §4.1 reset synchroniser (D-TOP-5), §4.2 `u_pl` connections, D-TOP-7, D-TOP-8 |
 | `docs/Implementation_spec/Sysbus_Implementation_Specification.pdf` ("Sysbus spec") | v1.0, 15 Nov 2026 | bus protocol, pin-layer select and read data in W+1, D-BUS-9 |
-| `docs/Implementation_spec/Subcore_Implementation_Specification.pdf` ("Subcore spec") | v1.0, 15 Nov 2026 | §3 q / qoe / taps port timing, §4.15 reset values, D-SC-14, D-SC-15 |
+| `docs/Implementation_spec/Subcore_Implementation_Specification.pdf` ("Subcore spec") | v1.1, 17 Dec 2026 (v1.0 of 15 Nov 2026 until KAN-33 / KAN-35) | §3 q / qoe / taps port timing, §4.13 output hold, §4.15 reset values, D-SC-14, D-SC-15, D-SC-21, D-SC-22 |
 | `docs/Implementation_spec/System_control_implementation_specification_v1.2.pdf` ("Sys_ctrl spec") | v1.2, 10 Nov 2026 | §2 `irq_o` from a flop, §3 and §8 reset 0, §5.4 |
 | `docs/Implementation_spec/Host_link_implementation_spec.pdf` ("Host_link spec") | frozen 7 Nov 2026 | §3 `miso_o` port timing, D-HL-8 |
 | `verification/formal/fv_sysbus/testplan/sysbus_fv_testplan.md` | `main` @ `4de4329` | pin-layer interface properties mirrored here (2401, 2404) |
@@ -207,25 +207,25 @@
 <tr>
 <td>16</td><td><code>sc_q_i</code></td><td>Subcore</td><td>Input</td><td>Subcore to Pin layer</td>
 <td>24 bits, from sub-core flops: bit 6n + k = value register of sub-core n output Ok (n = 0–3, k = 0–5), pad source 8 + 6n + k. 0 after reset until the sub-core's first SOFT_RESET.</td>
-<td>4401</td><td>Assume: sc_q_i = 0 while rst_n = 0 and in the first clock after reset release.</td><td>None</td><td>Subcore spec §4.15, D-SC-15, Integration spec §4.3</td><td></td><td>Mirrors 3302 of fv_subcore, reduced: its end point (the first SOFT_RESET) is a sub-core bus write and is not visible here, so only the reset part is kept.</td>
+<td>4401</td><td>Assume: sc_q_i = 0 while rst_n = 0 and in the first clock after reset release.</td><td>None</td><td>Subcore spec §4.15, D-SC-15, D-SC-21, Integration spec §4.3</td><td></td><td>Mirrors 3302 of fv_subcore, reduced: its end point (the first SOFT_RESET, srst_seen since Subcore spec v1.1) is a sub-core bus write and is not visible here, so only the reset part is kept.</td>
 </tr>
 <tr>
 <td>17</td><td><code>sc_qoe_i</code></td><td>Subcore</td><td>Input</td><td>Subcore to Pin layer</td>
 <td>24 bits, from sub-core flops: bit 6n + k = drive-enable register of sub-core n output Ok. 0 after reset until the sub-core's first SOFT_RESET.</td>
-<td>4402</td><td>Assume: sc_qoe_i = 0 while rst_n = 0 and in the first clock after reset release.</td><td>None</td><td>Subcore spec §4.15, D-SC-15, Integration spec §4.3</td><td></td><td>Mirrors 3303 of fv_subcore, reduced as 4401.</td>
+<td>4402</td><td>Assume: sc_qoe_i = 0 while rst_n = 0 and in the first clock after reset release.</td><td>None</td><td>Subcore spec §4.15, D-SC-15, D-SC-21, Integration spec §4.3</td><td></td><td>Mirrors 3303 of fv_subcore, reduced as 4401.</td>
 </tr>
 <tr>
 <td>18</td><td><code>tap0_i</code></td><td>Subcore</td><td>Input</td><td>Subcore to Pin layer</td>
 <td>8 bits, from SC0 (pair 0 master) flops: SA lanes 0–7, pad sources 32–39.</td>
-<td>4403</td><td>Assume: tap0_i = 0 while rst_n = 0 and in the first clock after reset release.</td><td>None</td><td>Subcore spec §4.15, §7</td><td></td><td>Mirrors 3305 of fv_subcore. 3304 (partner taps 0) is not mirrored: only master taps reach the pin layer (D-TOP-7).</td>
+<td>4403</td><td>Assume: tap0_i = 0 while rst_n = 0 and in the first clock after reset release.</td><td>None</td><td>Subcore spec §4.15, §7, D-SC-21</td><td></td><td>Mirrors 3305 of fv_subcore. 3304 (partner taps 0) is not mirrored: only master taps reach the pin layer (D-TOP-7). Reduced as 4401: since Subcore spec v1.1 the taps stay 0 until the first SOFT_RESET.</td>
 </tr>
 <tr>
 <td rowspan="2">19</td><td rowspan="2"><code>tap0_oe_i</code></td><td rowspan="2">Subcore</td><td rowspan="2">Input</td><td rowspan="2">Subcore to Pin layer</td>
 <td rowspan="2">1 bit, from an SC0 flop: SC0 O5's drive enable, registered with the taps; drive enable of pad sources 32–39.</td>
-<td>4404</td><td>Assume: tap0_oe_i = 0 while rst_n = 0 and in the first clock after reset release.</td><td>None</td><td>Subcore spec §4.15, §7</td><td></td><td>Mirrors 3307 of fv_subcore. 3306 (partner) is not mirrored (D-TOP-7).</td>
+<td>4404</td><td>Assume: tap0_oe_i = 0 while rst_n = 0 and in the first clock after reset release.</td><td>None</td><td>Subcore spec §4.15, §7, D-SC-21</td><td></td><td>Mirrors 3307 of fv_subcore. 3306 (partner) is not mirrored (D-TOP-7). Reduced as 4403.</td>
 </tr>
 <tr>
-<td>4405</td><td>Assume: tap0_oe_i = sc_qoe_i[5] (SC0 O5, bit 6·0 + 5) in every clock.</td><td>None</td><td>SC-OUT-05, Subcore spec §3</td><td></td><td>Mirrors 3912 of fv_subcore. Over-constraint: the Subcore spec does not guarantee it in the clock after a SOFT_RESET (§4.15 clears tap_oe, while qoe = 1 for an output whose INIT is not Z). No assert here depends on it (4702 uses tap0_oe_i itself); it will be checked by a run without it.</td>
+<td>4405</td><td>Assume: tap0_oe_i = sc_qoe_i[5] (SC0 O5, bit 6·0 + 5) in every clock.</td><td>None</td><td>SC-OUT-05, Subcore spec §3, §4.15, D-SC-22</td><td></td><td>Mirrors 3912 of fv_subcore. Exact since Subcore spec v1.1 (KAN-33): SOFT_RESET sets tap_oe = qoe[5]. With v1.0 it was an over-constraint in the clock after a SOFT_RESET (§4.15 cleared tap_oe); the task prove_no_oc proved every assert without it (4702 uses tap0_oe_i itself).</td>
 </tr>
 <tr>
 <td>20</td><td><code>tap2_i</code></td><td>Subcore</td><td>Input</td><td>Subcore to Pin layer</td>
@@ -238,7 +238,7 @@
 <td>4407</td><td>Assume: tap2_oe_i = 0 while rst_n = 0 and in the first clock after reset release.</td><td>None</td><td>Subcore spec §4.15, §7</td><td></td><td>Mirrors 3307 of fv_subcore.</td>
 </tr>
 <tr>
-<td>4408</td><td>Assume: tap2_oe_i = sc_qoe_i[17] (SC2 O5, bit 6·2 + 5) in every clock.</td><td>None</td><td>SC-OUT-05, Subcore spec §3</td><td></td><td>Mirrors 3912 of fv_subcore. Over-constraint: as 4405 (not guaranteed in the clock after a SOFT_RESET of SC2). No assert here depends on it; it will be checked by a run without it.</td>
+<td>4408</td><td>Assume: tap2_oe_i = sc_qoe_i[17] (SC2 O5, bit 6·2 + 5) in every clock.</td><td>None</td><td>SC-OUT-05, Subcore spec §3, §4.15, D-SC-22</td><td></td><td>Mirrors 3912 of fv_subcore. Exact since Subcore spec v1.1 (KAN-33), as 4405; with v1.0 an over-constraint in the clock after a SOFT_RESET of SC2 (prove_no_oc: no assert depends on it).</td>
 </tr>
 <tr>
 <td>22</td><td><code>irq_i</code></td><td>Sys_ctrl</td><td>Input</td><td>Sys_ctrl to Pin layer</td>
