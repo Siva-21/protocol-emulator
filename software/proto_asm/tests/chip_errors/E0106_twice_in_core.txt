@@ -1,0 +1,31 @@
+error[E0106]: label `A` is used twice
+  --> parts/tx.s:2:1
+   |
+ 2 | A : -> A
+   | ^
+   |
+   = note: it is first used on line 2 of E0106_twice_in_core.s
+   = note: for `sc0`, this file is included from E0106_twice_in_core.s:3
+   = help: every state needs its own label
+
+error[E0113]: `.out O0` is given twice
+  --> parts/tx.s:1:6
+   |
+ 1 | .out O0 pin=uo2 mode=pp idle=1 init=SA
+   |      ^^
+   |
+   = note: the first one is on line 1 of parts/tx.s, included from E0106_twice_in_core.s:3
+   = note: for `sc0`, this file is included from E0106_twice_in_core.s:4
+   = help: put all its parameters on one line
+
+error[E0106]: label `A` is used twice
+  --> parts/tx.s:2:1
+   |
+ 2 | A : -> A
+   | ^
+   |
+   = note: it is first used on line 2 of E0106_twice_in_core.s
+   = note: for `sc0`, this file is included from E0106_twice_in_core.s:4
+   = help: every state needs its own label
+
+`E0106_twice_in_core.s` was not assembled: 3 errors

@@ -6,8 +6,11 @@
 // Sub-core names and numbers, from architecture 1.0 §4 and §6. The position of
 // a name in a table is its code in the hardware.
 
+#define SC_COUNT     4
 #define SC_CFG_WORDS 34
-#define SC_ROWS      16
+#define SC_ROWS      16      // program rows of one sub-core
+#define SC_MAX_ROWS  32      // with all rows of the partner
+#define SC_BASE      8       // first state of a partner that lends its rows 0 to 7
 #define SC_OUTPUTS   6
 #define SC_EVENTS    4
 #define SC_PATTERNS  5

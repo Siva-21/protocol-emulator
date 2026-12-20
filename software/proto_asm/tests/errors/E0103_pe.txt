@@ -1,0 +1,23 @@
+error[E0103]: unknown action `PE`
+  --> E0103_pe.s:2:12
+   |
+ 2 | A : -> A | PE
+   |            ^^
+   |
+   = help: write it as `[PE]`
+
+error[E0103]: unknown action `[NOP]`
+  --> E0103_pe.s:3:13
+   |
+ 3 | B : -> A | [NOP]
+   |             ^^^
+   |
+   = help: the only one in brackets is `[PE]`
+
+error[E0101]: expected `]` after `[PE`, found the end of the line
+  --> E0103_pe.s:4:15
+   |
+ 4 | C : -> A | [PE
+   |               ^
+
+`E0103_pe.s` was not assembled: 3 errors

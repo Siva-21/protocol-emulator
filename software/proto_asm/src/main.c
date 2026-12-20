@@ -1,4 +1,4 @@
-// proto-asm: assembler for the Protocol Emulator. v0.1 assembles one sub-core.
+// proto-asm: assembler for the Protocol Emulator.
 
 #include <errno.h>
 #include <getopt.h>
@@ -6,9 +6,9 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#include "chip.h"
 #include "diag.h"
 #include "image.h"
-#include "sc_asm.h"
 #include "util.h"
 #include "version.h"
 
@@ -16,10 +16,12 @@
 
 static void usage(FILE *out)
 {
-    fputs("usage: proto-asm --core <sc0|sc1|sc2|sc3> <source.s> [-o <image>] [--lst <listing>]\n"
+    fputs("usage: proto-asm <chip.s> [-o <image>] [--lst <listing>]\n"
+          "       proto-asm --core <sc0|sc1|sc2|sc3> <source.s> [-o <image>] [--lst <listing>]\n"
           "       proto-asm --dump <image>\n"
           "\n"
-          "  --core    the sub-core to assemble for\n"
+          "  --core    assemble a program for this sub-core; without it, the source\n"
+          "            says what runs where with `.core` lines\n"
           "  -o        output file (default: the source name with " DEFAULT_EXTENSION "; - for standard output)\n"
           "  --lst     also write a listing: every state and setting with its encoding\n"
           "  --dump    print an Image file as text\n"
@@ -85,47 +87,64 @@ static char *default_output(const char *source)
     return path.text;
 }
 
-static int assemble(const char *source, int sc, const char *output, const char *listing)
+static bool is_source(const Program *source, const char *path)
 {
-    Source src;
-    if (!source_load(&src, source))
-        return cannot("read", source);
+    for (size_t i = 0; i < source->file_count; i++)
+        if (same_file(source->files[i]->path, path))
+            return true;
+    return false;
+}
 
-    Diag d;
-    ScProgram prog;
-    diag_init(&d);
-    sc_assemble(&prog, &src, sc, &d);
-    diag_end(&d);
-
+static int write_results(const Chip *chip, const Diag *d, const char *output, const char *listing)
+{
+    Image img;
+    ImageError err;
+    uint8_t *data = NULL;
+    size_t len;
     int status = 1;
-    if (d.errors) {
-        fprintf(stderr, "`%s` was not assembled: %d error%s\n", source, d.errors, d.errors == 1 ? "" : "s");
-    } else if (same_file(source, output) || (listing && same_file(source, listing))) {
-        fprintf(stderr, "error: the output would overwrite the source `%s`\n", source);
-    } else {
-        Image img;
-        ImageError err;
-        uint8_t *data = NULL;
-        size_t len;
-        sc_write_image(&prog, &d, &img);
-        if (image_encode(&img, &data, &len, &err))
-            status = write_output(output, data, len);
-        else
-            fprintf(stderr, "error: `%s`: %s\n", output, err.text);
-        free(data);
-        image_free(&img);
 
-        if (status == 0 && listing) {
-            FILE *f = fopen(listing, "w");
-            if (f)
-                sc_write_listing(&prog, f);
-            if (!f || fclose(f) != 0)
-                status = cannot("write", listing);
-        }
+    chip_write_image(chip, d, &img);
+    if (image_encode(&img, &data, &len, &err))
+        status = write_output(output, data, len);
+    else
+        fprintf(stderr, "error: `%s`: %s\n", output, err.text);
+    free(data);
+    image_free(&img);
+
+    if (status == 0 && listing) {
+        FILE *f = fopen(listing, "w");
+        if (f)
+            chip_write_listing(chip, f);
+        if (!f || fclose(f) != 0)
+            status = cannot("write", listing);
     }
-    sc_free(&prog);
+    return status;
+}
+
+// `core` is a CORE_ number, or -1 for a whole chip.
+static int assemble(const char *path, int core, const char *output, const char *listing)
+{
+    Diag d;
+    Program source;
+    int status = 1;
+
+    diag_init(&d);
+    if (!program_read(&source, path, core, &d)) {
+        cannot("read", path);
+    } else {
+        Chip chip;
+        chip_assemble(&chip, &source, &d);
+        diag_end(&d);
+        if (d.errors)
+            fprintf(stderr, "`%s` was not assembled: %d error%s\n", path, d.errors, d.errors == 1 ? "" : "s");
+        else if (is_source(&source, output) || (listing && is_source(&source, listing)))
+            fprintf(stderr, "error: the output would overwrite a source file of `%s`\n", path);
+        else
+            status = write_results(&chip, &d, output, listing);
+        chip_free(&chip);
+    }
+    program_free(&source);
     diag_free(&d);
-    source_free(&src);
     return status;
 }
 
@@ -157,19 +176,20 @@ int main(int argc, char **argv)
         usage(stderr);
         return 2;
     }
-    if (!core) {
-        fputs("error: say which sub-core to assemble for, e.g. `--core sc0`\n"
-              "       (whole-chip files with `.core` are not supported yet)\n", stderr);
-        return 2;
+    int number = -1;
+    if (core) {
+        number = CORE_SC0;
+        while (number < CORE_COUNT && strcmp(core, CORE_NAMES[number]) != 0)
+            number++;
     }
-    if (strlen(core) != 3 || strncmp(core, "sc", 2) != 0 || core[2] < '0' || core[2] > '3') {
+    if (number == CORE_COUNT) {
         fprintf(stderr, "error: `--core %s`: use sc0, sc1, sc2 or sc3%s\n", core,
-                strcmp(core, "main") == 0 ? " (the main core is not supported yet)" : "");
+                strcmp(core, CORE_NAMES[CORE_MAIN]) == 0 ? " (the main core is not supported yet)" : "");
         return 2;
     }
 
     char *path = output ? NULL : default_output(argv[optind]);
-    int status = assemble(argv[optind], core[2] - '0', output ? output : path, listing);
+    int status = assemble(argv[optind], number, output ? output : path, listing);
     free(path);
     return status;
 }

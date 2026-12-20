@@ -1,0 +1,41 @@
+error[E0101]: expected a file name in quotes after `.include`, found `parts`
+  --> E0101_include.s:2:10
+   |
+ 2 | .include parts/tx.s
+   |          ^^^^^
+   |
+   = help: write it as `.include "uart_tx.s"`
+
+error[E0101]: expected a file name in quotes after `.include`, found `"parts/tx.s`
+  --> E0101_include.s:3:10
+   |
+ 3 | .include "parts/tx.s
+   |          ^^^^^^^^^^^
+   |
+   = help: write it as `.include "uart_tx.s"`
+
+error[E0101]: expected a file name in quotes after `.include`, found `""`
+  --> E0101_include.s:4:10
+   |
+ 4 | .include ""
+   |          ^^
+   |
+   = help: write it as `.include "uart_tx.s"`
+
+error[E0101]: expected a file name in quotes after `.include`, found the end of the line
+  --> E0101_include.s:5:9
+   |
+ 5 | .include
+   |         ^
+   |
+   = help: write it as `.include "uart_tx.s"`
+
+error[E0101]: expected the end of the line, found `again`
+  --> E0101_include.s:6:23
+   |
+ 6 | .include "parts/tx.s" again
+   |                       ^^^^^
+   |
+   = help: write it as `.include "uart_tx.s"`
+
+`E0101_include.s` was not assembled: 5 errors

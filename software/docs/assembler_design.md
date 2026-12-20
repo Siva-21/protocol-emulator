@@ -73,6 +73,10 @@ proto-asm --dump chip.bin                    print an Image as text
 | Labels belong to their core: two cores may both have a label `IDLE`. |
 | `.core` is only allowed in the top file, so an included file cannot switch cores. |
 | An include path is relative to the file that contains the `.include`. |
+| `.core` cannot be used together with `--core`. |
+| A chip file starts with a `.core`: a line before the first one is an error. |
+| Each core is given once, with all its lines under one `.core`. |
+| An included file can include others, but never itself, directly or through another file. |
 
 ### 3.3 Sub-core labels in main-core code
 
@@ -104,6 +108,14 @@ This needs no extra feature: it is ordinary `.include`.
 `.split 32`. Both cores of a pair are in the same source, so the `--partner` option of the
 requirements is not needed: to test a pair, write a small file with those two cores.
 
+| In the source | Effect |
+|---|---|
+| `.split 24` on `sc0` | `sc0` has states 0 to 23. States 16 to 23 are stored in rows 0 to 7 of `sc1`. |
+| `.split 32` on `sc0` | `sc0` has states 0 to 31, and `sc1` cannot run a program. |
+| `.base 8` on `sc1` | The states of `sc1` are 8 to 15, and it starts at state 8 unless `.entry` names another. |
+
+`sc2` and `sc3` work the same way. With `--core sc0`, the Image also has the rows borrowed from `sc1`.
+
 ### 3.6 State numbers
 
 A state's number is its position in the sub-core's program memory: state 5 is stored in
@@ -122,6 +134,58 @@ includes as well.
 - Programmers use labels, not numbers. The numbers appear in the listing, and in the error
   markers a sub-core sends (§3.3).
 
+### 3.7 Main-core language (not implemented yet)
+
+The instructions and their encoding are fixed by the chip: Appendix A of the Main Subsystem
+implementation specification. The architecture defines no directives, and its reference
+assembler (`mc11.py`) has none: constants are passed in from Python. This section fills the gap with the
+usual names of RISC assemblers (GNU, RISC-V). It is only about the language: nothing here
+changes the chip or the Image format.
+
+Left out on purpose, because no document or known program needs them: text strings (`.ascii`), reserved
+space (`.space`) and fixed addresses (`.org`).
+
+```
+.equ  FIFO_SPACE, 1             ; WAIT bit: sc0 FIFO A has space
+.equ  LEN, 9
+
+start:  LA   r1, 0x1000         ; sc0 window
+        LA   r2, msg
+        LI   r3, LEN
+loop:   LD   r4, [r2+0]
+        LI   r5, FIFO_SPACE
+        WAIT r5, r5
+        ST   r4, [r1+4]         ; push into sc0 FIFO A
+        ADDI r2, r2, 1
+        ADDI r3, r3, -1
+        BNE  r3, r0, loop
+        HALT
+
+msg:    .word '1', '2', '3', '4', '5', '6', '7', '8', '9'
+```
+
+**Lines.** `label: INSTRUCTION operands ; comment`. A label may stand on its own line. Instructions
+are written as in Appendix A and the reference assembler, e.g. `SHI r6, r4, SRL 4` and
+`LD r4, [r2+5]`, so its programs assemble unchanged once their constants are written as `.equ`.
+
+| Directive | Meaning |
+|---|---|
+| `.equ NAME, value` | Names a number. It takes no memory. |
+| `.word v, v, ...` | One 16-bit word for each value. |
+| `.byte v, v, ...` | Two bytes to a word, low byte first, as `LDB` reads them. An odd last byte is followed by 0. |
+
+| Rule |
+|---|
+| The program starts at address 0: the chip always starts the main core there. Code and data follow in the order they are written. |
+| A label is a **word** address. `LDB` and `STB` take a byte address, which is `label*2`. |
+| A value is a number (`10`, `0x1F`, `-1`), a character (`'A'`), an `.equ` name, a label, or these joined with `+`, `-` and `*`. |
+| `sc0.FERR` is the state number of a sub-core label (§3.3). |
+| `.equ` and labels may be used before the line that defines them. |
+| A buffer shared with the host is an `.equ` with its address, e.g. `.equ BUF, 0xF0`. The assembler does not reserve the space. |
+| `LI` only reaches -256 to 255. `LA rd, value` loads any 16-bit value; it always becomes two instructions, `LI` (low byte) and `LIH` (high byte). It is the only instruction that is not one word. |
+| A value or a jump that does not fit is an error, never cut off. `BEQ`, `BNE` and `BLTU` reach 32 words back and 31 forward from the next instruction. |
+| Register names for the chip's addresses (such as the CRC unit) come from an ordinary `.include` file of `.equ` lines, not from the assembler. |
+
 ## 4. Checks
 
 All checks run before anything is written. The list will grow as we find more.
@@ -132,7 +196,7 @@ All checks run before anything is written. The list will grow as we find more.
 |---|---|
 | Two outputs on one pin | Error, within one core or between cores. |
 | Too many cores | The chip has one main core and four sub-cores. Any other name, or a core defined twice, is an error. |
-| Borrowed program space | `.split` only on `sc0` or `sc2`. With `.split 32` on `sc0`, `sc1` must not be defined: it has no program space left. Same for `sc2` and `sc3`. |
+| Borrowed program space | `.split` only on `sc0` or `sc2`. With `.split 32` on `sc0`, `sc1` must not be defined: it has no program space left. With `.split 24` on `sc0`, `sc1` needs `.base 8`. Same for `sc2` and `sc3`. |
 | `.tap` | Only on `sc0` or `sc2`. |
 
 Two cores *reading* the same pin is fine, and so is reading a pin another core drives.
@@ -204,7 +268,9 @@ Architecture §6.7 leaves these open:
 
 | Item | Decision |
 |---|---|
-| Counter events "SA shift" and "SB capture" (`.cnt dec=`, `inc=`) | Written `SA.SHIFT` and `SB.CAP` |
+| Counter events "SA shift" and "SB capture" (`.cnt dec=`, `inc=`) | Written `SA.SHIFT` and `SB.CAP` (the reference assembler has `SASH` and `SBCAP`) |
+| The flag that enables the gated `.pre` jumps in a state | Written `[PE]`, with the brackets, as in the reference assembler. `PE` alone is an error. |
+| Settings the source does not give | 0, except as in the sub-core programming guide §8.3: timer compare 0xFFFF (never), shifter `n` 8, output lane k mod lanes |
 | `.tap pins=uo6:4` | Error: a tap range stays within `uo1`–`uo7` or `uio0`–`uio7` |
 | `.tap` in the metadata | `"TAP": {"pad": "uio0", "count": 8}` under `pins`; SA lane i drives the i-th pin |
 
@@ -220,7 +286,7 @@ error[E0201]: pin `uo2` is driven by two sub-cores
  1 | .out O0 pin=uo2 mode=pp idle=1 init=SA
    |             ^^^ `sc1` drives `uo2` here
    |
-   = note: `sc0` already drives `uo2` (uart_tx.s:1, included from chip.s:5)
+   = note: `sc0` already drives `uo2` (line 1 of uart_tx.s, included from chip.s:5)
    = note: for `sc1`, this file is included from chip.s:8
    = help: give each sub-core its own pin; free output pins: uo1, uo3, uo4, uo5, ...
 ```
@@ -243,7 +309,7 @@ error[E0103]: unknown micro-op `SA.LAOD`
 | A `help` line whenever the tool can suggest a fix. |
 | The include path is shown when a file is used more than once. |
 | Each error has a fixed code (`E0201`). Tests check the code, so wording can improve without breaking them. |
-| One run reports every independent error it finds, not only the first. Chip-wide checks run only once every core assembles cleanly, so one mistake does not cause a list of false ones. |
+| One run reports every independent error it finds, not only the first. Chip-wide checks run only once every core assembles cleanly, so one mistake does not cause a list of false ones. For the same reason a core with a missing include is not checked further. |
 
 ## 6. Effect on the Image format
 
@@ -285,7 +351,9 @@ the verification owner should agree to these too.
 
 ## 9. Open points
 
-- Main-core directives. The architecture defines the instructions but no way to place
-  data or name constants. To be designed before main-core work starts.
+- Main-core directives: the owner agreed to `.equ`, `.word` and loading values; the rest of §3.7 is a
+  proposal.
+- Where the host buffers are in SRAM, and how the host and the main core tell each other that data
+  is ready. It does not affect the assembler; main-core programs need it.
 - Input filters: the pin-layer specification says the assembler corrects timings for
   them, but the syntax has no filter directive.

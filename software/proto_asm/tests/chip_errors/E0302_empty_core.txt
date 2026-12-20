@@ -1,0 +1,9 @@
+error[E0302]: the program has no states
+  --> E0302_empty_core.s:1:7
+   |
+ 1 | .core sc0
+   |       ^^^
+   |
+   = help: a state looks like `RUN : T1P ? NEXT : RUN | T1.GO`
+
+`E0302_empty_core.s` was not assembled: 1 error

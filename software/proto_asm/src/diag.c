@@ -13,53 +13,6 @@
 #define BOLD   "\033[1m"
 #define RESET  "\033[0m"
 
-bool source_load(Source *src, const char *path)
-{
-    *src = (Source){ .path = path };
-    src->text = (char *)read_file(path, &src->len);
-    if (!src->text)
-        return false;
-
-    size_t start = 0;
-    if (src->len >= 3 && memcmp(src->text, "\xEF\xBB\xBF", 3) == 0)
-        start = 3;              // byte order mark added by some editors
-    for (size_t i = start; i <= src->len; i++)
-        if (i == start || src->text[i - 1] == '\n') {
-            if (src->line_count % 256 == 0)
-                src->lines = xrealloc(src->lines, (src->line_count + 256) * sizeof *src->lines);
-            src->lines[src->line_count++] = src->text + i;
-        }
-    return true;
-}
-
-void source_free(Source *src)
-{
-    free(src->text);
-    free(src->lines);
-    *src = (Source){0};
-}
-
-const char *source_line(const Source *src, size_t line, size_t *len)
-{
-    const char *start = src->lines[line - 1];
-    const char *end = line < src->line_count ? src->lines[line] - 1 : src->text + src->len;
-
-    if (end > start && end[-1] == '\r')
-        end--;
-    *len = (size_t)(end - start);
-    return start;
-}
-
-const char *span_text(Span at)
-{
-    return at.src->lines[at.line - 1] + at.col;
-}
-
-bool span_is(Span at, const char *text)
-{
-    return strlen(text) == at.len && memcmp(span_text(at), text, at.len) == 0;
-}
-
 void diag_init(Diag *d)
 {
     *d = (Diag){ .color = isatty(STDERR_FILENO) && !getenv("NO_COLOR") };
@@ -86,10 +39,13 @@ static void end_marker(Diag *d)
     d->after_marker = false;
 }
 
+static void include_note(Diag *d);
+
 void diag_end(Diag *d)
 {
     if (!d->open)
         return;
+    include_note(d);
     end_marker(d);
     fputc('\n', stderr);
     d->open = false;
@@ -109,7 +65,7 @@ static void start(Diag *d, const char *kind, const char *kind_color, const char 
     const char *blue = color(d, BLUE), *reset = color(d, RESET);
     fprintf(stderr, "%s%s[%s]%s%s: %s%s\n", color(d, kind_color), kind, code, reset,
             color(d, BOLD), message, reset);
-    fprintf(stderr, "%*s%s-->%s %s:%zu:%zu\n", d->gutter, "", blue, reset, at.src->path, at.line,
+    fprintf(stderr, "%*s%s-->%s %s:%zu:%zu\n", d->gutter, "", blue, reset, at.src->file->path, at.line,
             at.col + 1);
     fprintf(stderr, "%s%*s |%s\n", blue, d->gutter, "", reset);
     fprintf(stderr, "%s%*zu |%s %.*s\n", blue, d->gutter, at.line, reset, (int)len, line);
@@ -120,6 +76,7 @@ static void start(Diag *d, const char *kind, const char *kind_color, const char 
     for (size_t i = 0; i < (at.len ? at.len : 1); i++)
         fputc('^', stderr);
     d->open = d->after_marker = true;
+    d->repeated = at.src->from.line && at.src->file->uses > 1 ? at.src : NULL;
 }
 
 void diag_error(Diag *d, const char *code, Span at, const char *fmt, ...)
@@ -145,7 +102,7 @@ void diag_warning(Diag *d, const char *code, Span at, const char *fmt, ...)
     va_end(ap);
     start(d, "warning", YELLOW, code, at, message.text);
 
-    str_add(&saved, "%s:%zu: %s: %s", at.src->path, at.line, code, message.text);
+    str_add(&saved, "%s:%zu: %s: %s", at.src->file->path, at.line, code, message.text);
     str_free(&message);
     d->warnings = xrealloc(d->warnings, (d->warning_count + 1) * sizeof *d->warnings);
     d->warnings[d->warning_count++] = saved.text;
@@ -184,10 +141,23 @@ void diag_note(Diag *d, const char *fmt, ...)
     va_end(ap);
 }
 
+// Say which use of a repeated file a message is about: once, before any help.
+static void include_note(Diag *d)
+{
+    const Source *src = d->repeated;
+
+    d->repeated = NULL;
+    if (src && src->core)
+        diag_note(d, "for `%s`, this file is included from %s", src->core, source_included_from(src));
+    else if (src)
+        diag_note(d, "this file is included from %s", source_included_from(src));
+}
+
 void diag_help(Diag *d, const char *fmt, ...)
 {
     va_list ap;
 
+    include_note(d);
     va_start(ap, fmt);
     footer(d, "help", fmt, ap);
     va_end(ap);

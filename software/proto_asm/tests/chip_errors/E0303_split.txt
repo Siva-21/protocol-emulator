@@ -1,0 +1,9 @@
+error[E0303]: `.split` cannot be used on `sc1`
+  --> E0303_split.s:2:1
+   |
+ 2 | .split 24
+   | ^^^^^^
+   |
+   = help: only sc0 can borrow states from sc1, and sc2 from sc3
+
+`E0303_split.s` was not assembled: 1 error

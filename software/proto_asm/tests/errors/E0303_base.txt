@@ -1,0 +1,9 @@
+error[E0303]: `.base` cannot be used on `sc0`
+  --> E0303_base.s:1:1
+   |
+ 1 | .base 8
+   | ^^^^^
+   |
+   = help: only sc1 and sc3 can lend their first 8 states; sc0 always starts at state 0
+
+`E0303_base.s` was not assembled: 1 error

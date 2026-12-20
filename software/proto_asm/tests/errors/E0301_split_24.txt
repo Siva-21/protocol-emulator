@@ -1,0 +1,9 @@
+error[E0301]: too many states: `sc0` has 26, but only 24 fit
+  --> E0301_split_24.s:26:1
+   |
+26 | S24 : -> S0
+   | ^^^ this is the 25th state
+   |
+   = help: remove 2 states, or change `.split 24` to `.split 32` to borrow 16 rows from `sc1`
+
+`E0301_split_24.s` was not assembled: 1 error

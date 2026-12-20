@@ -1,0 +1,10 @@
+error[E0501]: this line belongs to no core
+  --> E0501_no_core.s:1:1
+   |
+ 1 | .include "parts/tx.s"
+   | ^^^^^^^^
+   |
+   = help: add a line such as `.core sc0` above it
+   = help: or, if the file is a program for one core, add `--core sc0` to the command
+
+`E0501_no_core.s` was not assembled: 1 error

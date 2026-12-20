@@ -1,0 +1,2 @@
+WAIT : TXNE ? GO : WAIT
+GO   : -> RUN | T1.GO, SA.LOAD

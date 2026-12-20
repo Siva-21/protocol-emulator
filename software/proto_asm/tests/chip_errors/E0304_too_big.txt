@@ -1,0 +1,10 @@
+error[E0304]: `sc3` has no program space left
+  --> E0304_too_big.s:33:7
+   |
+33 | .core sc3
+   |       ^^^
+   |
+   = note: `sc2` borrows all of it with `.split 32` (line 2)
+   = help: move one of the programs to the other pair, sc0 and sc1
+
+`E0304_too_big.s` was not assembled: 1 error

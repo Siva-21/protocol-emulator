@@ -60,7 +60,7 @@ stripping it is a truncation plus a header update, including a new CRC.
 | 10 | u16 | `section_count` | Number of sections (≥ 1). |
 | 12 | u8 | `content` | 1 = one core (`--core`), 2 = chip file (a source with `.core` lines, any number of cores). |
 | 13 | u8 | `target_sc` | For `content` 1: the sub-core (0–3), or 0xFF for the main core. For `content` 2: 0xFF. |
-| 14 | u8 | `split01` | Program split of the pair `sc0`/`sc1`: 16, 24 or 32; 0 if neither is in the Image. |
+| 14 | u8 | `split01` | Program split of the pair `sc0`/`sc1`: 16, 24 or 32; 0 if neither is in the Image. An Image of `sc1` alone has 24 if its program uses `.base 8`. With 24 or 32, the rows `sc0` borrows are a `prog` section of block `sc1`. |
 | 15 | u8 | `split23` | The same for `sc2`/`sc3`. |
 | 16 | u32 | `word_count` | Total words over all sections (= sum of section `count`). |
 | 20 | u32 | `meta_offset` | Byte offset of the metadata; 0 if `META` = 0. |
@@ -148,7 +148,7 @@ give a byte-identical file.
 | Key | Content |
 |---|---|
 | `tool` | Name, version, and the git commit the tool was built from (compiled in, so it is the same on every run of one build). |
-| `sources` | Every source file read, includes too, with its size and CRC32. The path is as written on the command line or in the `.include`. |
+| `sources` | Every source file read, includes too, with its size and CRC32. Each file is listed once. The path is the one on the command line or, for an include, the folder of the including file plus the path in the `.include`. |
 | `target` | The cores in the Image, and the entry state of each sub-core. |
 | `lines` | Per section (same order as the table), per word: `[file, line]` of the source that produced it (`file` is an index into `sources`), or `null` for defaults. Kept here, not in the binary, because only debugging uses it. |
 | `symbols`, `pins`, `config`, `warnings` | As in the requirements R-META-1 to R-META-4; contents are defined by the assembler spec, not by this format. Config field names follow architecture §4.11 (`WORD.FIELD`). |

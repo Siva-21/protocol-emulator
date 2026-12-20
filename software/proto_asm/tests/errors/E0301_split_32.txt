@@ -1,0 +1,9 @@
+error[E0301]: too many states: `sc0` has 33, but only 32 fit
+  --> E0301_split_32.s:34:1
+   |
+34 | S32 : -> S0
+   | ^^^ this is the 33rd state
+   |
+   = help: remove 1 state
+
+`E0301_split_32.s` was not assembled: 1 error
