@@ -185,6 +185,9 @@ From the verification requirements (R-CHK-1, R-CHK-2) and the sub-core specifica
 | More than one pin action, or more than two micro-ops, in a state | Error |
 | More than one of `SA.LOAD`, `SA.SKIP`, `CNT.LDF` in a state | Error |
 | `DISP` state with a condition, or target not aligned to 4 (width 2) or 8 (width 3) | Error |
+| `.disp` reading past bit 15 (`base` + `width` above 16) | Error |
+| `MATCH`, `EXT`, `DISP` or `PATk` used without `.match`, `.ext`, `.disp` or `.pat Pk` | Error: it would do nothing, or always the same |
+| `.tap` on `sc1` or `sc3`, or with more pins than follow the first one | Error |
 | Value out of range; `rld` larger than `per` | Error |
 | Shifter `n` not a multiple of `lanes`; SB `pin` plus `lanes` past the last input | Error |
 | Both outputs of a pair (O0/O1, O2/O3, O4/O5) on `aux=NPART` | Warning |
@@ -194,6 +197,16 @@ From the verification requirements (R-CHK-1, R-CHK-2) and the sub-core specifica
 - The main core can change pins and reload sub-cores while running. The assembler does
   not follow what main-core code does at run time.
 - Timing mistakes and protocol mistakes: those are for the testbench.
+
+### 4.6 Additions to the architecture's syntax
+
+Architecture §6.7 leaves these open:
+
+| Item | Decision |
+|---|---|
+| Counter events "SA shift" and "SB capture" (`.cnt dec=`, `inc=`) | Written `SA.SHIFT` and `SB.CAP` |
+| `.tap pins=uo6:4` | Error: a tap range stays within `uo1`–`uo7` or `uio0`–`uio7` |
+| `.tap` in the metadata | `"TAP": {"pad": "uio0", "count": 8}` under `pins`; SA lane i drives the i-th pin |
 
 ## 5. Error messages (in the style of Rust)
 

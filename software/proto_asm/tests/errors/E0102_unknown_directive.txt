@@ -12,6 +12,6 @@ error[E0102]: unknown directive `.frobnicate`
  2 | .frobnicate
    | ^^^^^^^^^^^
    |
-   = help: use one of: .out, .evu, .tmr, .shf, .entry, .cnt, .match, .pre, .ext, .disp, .pat, .tap, .sbit, .split, .base, .core, .include
+   = help: use one of: .out, .evu, .tmr, .shf, .pre, .pat, .entry, .cnt, .match, .ext, .disp, .tap, .sbit, .split, .base, .core, .include
 
 `E0102_unknown_directive.s` was not assembled: 2 errors

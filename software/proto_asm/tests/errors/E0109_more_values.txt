@@ -1,0 +1,65 @@
+error[E0109]: `SB.CAPT` is not a value for `dec`
+  --> E0109_more_values.s:1:10
+   |
+ 1 | .cnt dec=SB.CAPT
+   |          ^^^^^^^
+   |
+   = help: did you mean `SB.CAP`?
+
+error[E0109]: `T3P` is not a value for `mask`
+  --> E0109_more_values.s:2:14
+   |
+ 2 | .ext mask=E0,T3P,MB
+   |              ^^^
+   |
+   = help: did you mean `T1P`?
+
+error[E0109]: `2` is not a value for `O0`
+  --> E0109_more_values.s:3:12
+   |
+ 3 | .pat P1 O0=2
+   |            ^
+   |
+   = help: use one of: 0, 1, Z, ^, SA, AUX, IDLE
+
+error[E0109]: `.pat` has no `P6`
+  --> E0109_more_values.s:4:6
+   |
+ 4 | .pat P6 O0=1
+   |      ^^
+   |
+   = help: use one of: P1, P2, P3, P4, P5
+
+error[E0109]: `SC` is not a value for `.sbit`
+  --> E0109_more_values.s:5:7
+   |
+ 5 | .sbit SC
+   |       ^^
+   |
+   = help: use one of: SA, SB
+
+error[E0109]: `3X` is not a valid label
+  --> E0109_more_values.s:6:19
+   |
+ 6 | .pre P0 ev=E0 vec=3X
+   |                   ^^
+   |
+   = help: a label starts with a letter or `_` and has only letters, digits and `_`
+
+error[E0109]: `^` is not a number
+  --> E0109_more_values.s:7:13
+   |
+ 7 | .tmr T1 per=^
+   |             ^
+   |
+   = help: write a decimal number such as 433, or a hexadecimal one such as 0x1B1
+
+error[E0202]: `ui3` cannot be used as an output
+  --> E0109_more_values.s:8:11
+   |
+ 8 | .tap pins=ui3:8
+   |           ^^^ this pin is an input only
+   |
+   = help: output pins are uo1 to uo7 and uio0 to uio7
+
+`E0109_more_values.s` was not assembled: 8 errors

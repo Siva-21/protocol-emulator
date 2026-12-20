@@ -1,0 +1,41 @@
+error[E0407]: `MATCH` is used but not set up
+  --> E0407_not_set_up.s:2:5
+   |
+ 2 | A : MATCH ? B : A | PAT1
+   |     ^^^^^
+   |
+   = help: add a line such as `.match val=0x7E mask=0xFF`
+
+error[E0407]: `EXT` is used but not set up
+  --> E0407_not_set_up.s:3:5
+   |
+ 3 | B : EXT ? C : B | PAT3
+   |     ^^^
+   |
+   = help: add a line such as `.ext mask=E0`
+
+error[E0407]: `DISP` is used but not set up
+  --> E0407_not_set_up.s:4:12
+   |
+ 4 | C : -> A | DISP
+   |            ^^^^
+   |
+   = help: add a line such as `.disp src=SB base=0 width=2`
+
+error[E0407]: `PAT1` is used but not set up
+  --> E0407_not_set_up.s:2:21
+   |
+ 2 | A : MATCH ? B : A | PAT1
+   |                     ^^^^
+   |
+   = help: add a line such as `.pat P1 O0=1`
+
+error[E0407]: `PAT3` is used but not set up
+  --> E0407_not_set_up.s:3:19
+   |
+ 3 | B : EXT ? C : B | PAT3
+   |                   ^^^^
+   |
+   = help: add a line such as `.pat P3 O0=1`
+
+`E0407_not_set_up.s` was not assembled: 5 errors

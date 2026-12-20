@@ -1,0 +1,7 @@
+error[E0205]: not enough pins for 8 lanes
+  --> E0205_tap_pins.s:1:11
+   |
+ 1 | .tap pins=uio4:8
+   |           ^^^^ only 4 pins from here on
+
+`E0205_tap_pins.s` was not assembled: 1 error

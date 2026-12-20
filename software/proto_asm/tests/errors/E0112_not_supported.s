@@ -1,4 +1,3 @@
-.cnt pre=8
+.split 24
 .include "x.s"
-A : -> A | DISP
-B : -> A | PAT1
+A : -> A

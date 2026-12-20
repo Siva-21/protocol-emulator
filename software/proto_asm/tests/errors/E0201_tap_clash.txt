@@ -1,0 +1,10 @@
+error[E0201]: pin `uio2` is driven by two outputs
+  --> E0201_tap_clash.s:2:11
+   |
+ 2 | .tap pins=uio0:4
+   |           ^^^^ `.tap` drives `uio2` here
+   |
+   = note: `O0` already drives `uio2` (line 1)
+   = help: give each output its own pin: uo1 to uo7 or uio0 to uio7
+
+`E0201_tap_clash.s` was not assembled: 1 error

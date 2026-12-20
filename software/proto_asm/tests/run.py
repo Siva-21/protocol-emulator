@@ -3,7 +3,9 @@
 
 1. Encodings: names and codes typed in from architecture 1.0 §4 and §6, not
    taken from the C source.
-2. The example programs, against hand-encoded words.
+2. The example programs, against hand-encoded words; the programs of architecture
+   §7 in tests/programs, against NAME.words (address, word; words not listed are 0),
+   written by a separate encoder made from the architecture text.
 3. Messages: each tests/errors/NAME.s must print exactly NAME.txt.
    --update rewrites the .txt files; read the diff before committing it.
 """
@@ -76,21 +78,25 @@ CONDITIONS = ("E0 E1 E2 E3 T1P T1C T2P T2C SAD SBD CNT0 SBIT MATCH TXNE TXTAG EX
               "ui0 ui1 ui2 ui3 ui4 ui5 ui6 ui7 uio0 uio1 uio2 uio3 uio4 uio5 uio6 uio7").split()
 MICRO_OPS = ("NOP SA.LOAD SA.STEP SA.STOP SB.ARM SB.STEP SB.PUSH SB.STOP T1.GO T1.STOP T2.GO "
              "T2.STOP CNT.LDP CNT.LDF CNT.LDB CNT.DEC CLR.E0 CLR.E1 CLR.E2 CLR.E3 CLR.EXT SIG0 "
-             "SIG1 NTF1 NTF2 NTF3 MARK SA.SKIP HALT CNT.INC CAP").split()     # 31 DISP: later
+             "SIG1 NTF1 NTF2 NTF3 MARK SA.SKIP HALT CNT.INC CAP DISP").split()
 PIN_CODES = {"=0": 1, "=1": 2, "=Z": 3, "^": 4, "=SA": 5, "=AUX": 6, "=IDLE": 7}
 
 for code, name in enumerate(CONDITIONS):
     # B is state 1, C is state 2
-    word = state_word(assemble(f"A : {name} ? B : C\nB : -> A\nC : -> A\n"))
+    setup = {"MATCH": ".match val=1 mask=1\n", "EXT": ".ext mask=E0\n"}.get(name, "")
+    word = state_word(assemble(f"{setup}A : {name} ? B : C\nB : -> A\nC : -> A\n"))
     check(f"condition {name}", word, code << 27 | 1 << 22 | 2 << 17)
 for code, name in enumerate(MICRO_OPS):
-    check(f"micro-op {name}", state_word(assemble(f"A : -> A | {name}\n")), code << 5)
-    check(f"second micro-op {name}", state_word(assemble(f"A : -> A | T2.GO, {name}\n")), 10 << 5 | code)
+    setup = ".disp src=SB width=2\n" if name == "DISP" else ""
+    check(f"micro-op {name}", state_word(assemble(f"{setup}A : -> A | {name}\n")), code << 5)
+    check(f"second micro-op {name}", state_word(assemble(f"{setup}A : -> A | T2.GO, {name}\n")), 10 << 5 | code)
 for text, code in PIN_CODES.items():
     for k in range(6):
         check(f"O{k}{text}", state_word(assemble(f"A : -> A | O{k}{text}\n")), k << 13 | code << 10)
     if text != "^":
         check(f"LANES{text}", state_word(assemble(f"A : -> A | LANES{text}\n")), 6 << 13 | code << 10)
+for k in range(1, 6):
+    check(f"PAT{k}", state_word(assemble(f".pat P{k} O0=1\nA : -> A | PAT{k}\n")), 7 << 13 | k << 10)
 check("ALL=Z", state_word(assemble("A : -> A | ALL=Z\n")), 7 << 13 | 6 << 10)
 check("ALL=IDLE", state_word(assemble("A : -> A | ALL=IDLE\n")), 7 << 13 | 7 << 10)
 check("PE", state_word(assemble("A : -> A | PE\n")), 1 << 16)
@@ -114,12 +120,35 @@ FIELDS = {
         {0x1C: 7 | 1 << 4 | 1 << 7 | 1 << 10 | 15 << 11},
     ".out O5 idle=1 inv=1 lane=3 oe=lane": {0x26: 1 | 2 | 3 << 7 | 1 << 10},
     ".shf SA n=4 lanes=2\n.out O3 idle=1": {0x1B: 3 | 1 << 5, 0x24: 1 | 1 << 7},    # default lane 3 mod 2
+    ".cnt pre=0x1234 wrap=1": {0x17: 0x1234, 0x18: 1 << 8},
+    ".cnt dec=E1 inc=T2P": {0x18: 1 | 1 << 1 | 1 << 4 | 5 << 5},
+    ".match val=0x7E mask=0xFF": {0x19: 0x7E, 0x1A: 0xFF},
+    ".pre P0 ev=E0 vec=A": {0x2A: 1},
+    ".pre P1 ev=EXT vec=B always=1\n.ext mask=ERR": {0x2B: 1 | 7 << 1 | 1 << 4 | 1 << 9, 0x27: 1 << 9},
+    ".ext mask=MB,SIG mb=3 sig=5 sticky=1": {0x27: 1 << 6 | 1 << 7 | 3 << 10 | 5 << 12 | 1 << 15},
+    ".disp src=FAHEAD base=13 width=3": {0x29: 2 | 13 << 2 | 1 << 6},
+    ".disp src=IN base=14 width=2": {0x29: 3 | 14 << 2},
+    ".pat P1 O0=0 O1=1 O2=Z O3=^ O4=SA O5=AUX": {0x2C + k: k + 1 for k in range(6)},
+    ".pat P5 O4=IDLE": {0x30: 7 << 12},
+    ".pat P2 O0=1\n.pat P3 O0=^": {0x2C: 2 << 3 | 4 << 6},
+    ".sbit SB": {0x28: 1 << 13},
+    ".sbit SA": {},
+    ".sbit SB\n.entry B": {0x28: 1 << 13 | 1},
     ".entry A": {},
     ".entry B": {0x28: 1},
 }
 for i, name in enumerate(EVENTS):
     FIELDS[f".shf SA n=1 ev={name}"] = {0x1B: i << 7}
     FIELDS[f".shf SB n=1 pin=ui3 ev={name}"] = {0x1C: i << 7 | 3 << 11}
+for i, name in enumerate("E0 E1 E2 E3 T1P T2P SA.SHIFT SB.CAP".split()):
+    FIELDS[f".cnt dec={name}"] = {0x18: 1 | i << 1}
+    FIELDS[f".cnt inc={name}"] = {0x18: 1 << 4 | i << 5}
+for i, name in enumerate("E0 E1 E2 E3 T1P T2P ERR EXT".split()):
+    FIELDS[f".ext mask=E0\n.pre P0 ev={name} vec=B"] = {0x27: 1, 0x2A: 1 | i << 1 | 1 << 4}
+for i, name in enumerate("E0 E1 E2 E3 T1P T2P MB SIG RXFULL ERR".split()):
+    FIELDS[f".ext mask={name}"] = {0x27: 1 << i}
+for i, name in enumerate("SB FBNEW FAHEAD IN".split()):
+    FIELDS[f".disp src={name} width=2"] = {0x29: i}
 for i, name in enumerate("E0 E1 E2 E3 OTHERP OTHERC".split()):
     FIELDS[f".tmr T2 per=1 rst={name}"] = {0x14: 1, 0x16: 1 << 6 | i << 7}
 for i, name in enumerate("CLK1 CLK2 MANCH NPART SBBIT E0LVL E1LVL ZERO".split()):
@@ -143,6 +172,27 @@ for p, pad in enumerate(PADS):
             base = 0x1000 + 0x80 * sc
             check(f"sc{sc} is complete", sorted(a for a in memory if a < 0x1800),
                   [*range(base + 0x10, base + 0x32), *range(base + 0x40, base + 0x60)])
+
+
+# SA lanes straight to pads: SRC 32 + lane on sc0, 40 + lane on sc2
+for sc, first in ((0, 32), (2, 40)):
+    memory, meta = assemble_all(".tap pins=uio1:4\nA : -> A\n", sc)
+    check(f".tap on sc{sc}", {a: w for a, w in memory.items() if a >= 0x1800},
+          {0x1808 + lane: first + lane for lane in range(4)})
+    check(f".tap pins on sc{sc}", meta["pins"][f"sc{sc}"], {"TAP": {"pad": "uio1", "count": 4}})
+
+_, meta = assemble_all(""".cnt dec=SA.SHIFT
+.ext mask=E0,T2P
+.disp src=FBNEW base=9 width=2
+.pre P1 ev=E1 vec=B
+.pat P2 O3=^
+A : -> A
+B : -> A
+""")
+check("configuration by name", meta["config"]["sc0"], {
+    "CNT_CTL.DEC_EN": 1, "CNT_CTL.DEC_SEL": "SA.SHIFT", "EXT_CFG.MASK": "E0,T2P",
+    "DISP_CFG.SRC": "FBNEW", "DISP_CFG.BASE": 9, "DISP_CFG.WIDTH3": 0,
+    "PRE1.EN": 1, "PRE1.EV": "E1", "PRE1.VECTOR": 1, "PATO3.PAT2": "^"})
 
 
 # ---- 2. Examples, encoded by hand from architecture §4 and §7
@@ -185,6 +235,13 @@ check("named pins", meta["pins"]["sc0"], {
     "E1": {"pin": "uio0", "name": "SDA"}})
 check("QEN", meta["config"]["sc0"]["EVU1.QEN"], 1)
 
+for source in sorted((HERE / "programs").glob("*.s")):
+    r = run("--core", "sc0", str(source), "-o", "-")
+    check(f"{source.name} messages", r.stderr, b"")
+    memory, _ = read_image(r.stdout)
+    words = [line.split() for line in source.with_suffix(".words").read_text().splitlines()]
+    check(source.name, {a: w for a, w in memory.items() if w}, {int(a, 16): int(w, 16) for a, w in words})
+
 
 # ---- 3. Messages
 
@@ -200,6 +257,11 @@ with tempfile.TemporaryDirectory() as tmp:
         if "--update" in sys.argv:
             want.write_bytes(r.stderr)
         check(f"{source.name} messages", r.stderr.decode(), want.read_text())
+
+# `.tap` exists on sc0 and sc2 only
+for sc in range(4):
+    r = run("--core", f"sc{sc}", str(HERE / "programs/parallel_8080.s"), "-o", "-")
+    check(f".tap on sc{sc} is refused", b"error[E0204]" in r.stderr, sc % 2 == 1)
 
 print("FAIL" if failures else "PASS")
 sys.exit(failures != 0)

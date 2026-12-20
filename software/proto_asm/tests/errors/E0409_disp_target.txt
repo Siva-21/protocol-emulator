@@ -1,0 +1,10 @@
+error[E0409]: the first target of `DISP` must have a number divisible by 8
+  --> E0409_disp_target.s:2:8
+   |
+ 2 | A : -> C | DISP
+   |        ^ this is state 2
+   |
+   = note: `DISP` puts its bits in the low bits of the state number
+   = help: reorder the states so that `C` is state 0 or 8
+
+`E0409_disp_target.s` was not assembled: 1 error
