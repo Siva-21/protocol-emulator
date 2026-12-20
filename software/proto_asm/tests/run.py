@@ -5,8 +5,8 @@
    taken from the C source.
 2. The programs in examples: the UART ones against words encoded by hand, the others
    (architecture §7) against tests/expected/NAME.words (address, word; words not listed
-   are 0), written by a separate encoder made from the architecture text.
-3. Whole chips: tests/chips, against the same programs assembled one at a time.
+   are 0), written by reference.py with the architecture's reference assembler.
+3. Whole chips: tests/chips and the examples with `.core`, against the same programs assembled one at a time.
 4. Messages: each tests/errors/NAME.s (for one core) and tests/chip_errors/NAME.s (whole
    chip) must print exactly NAME.txt.
    --update rewrites the .txt files; read the diff before committing it.
@@ -37,26 +37,33 @@ def run(*args, cwd=None):
 
 
 def read_image(data):
-    """{address: word} and metadata, checking the layout on the way."""
+    """{address: word} and metadata, checking the layout on the way. meta["at"] is {address: [file, line]}."""
     (magic, version, header_size, flags, sections, content, sc, split01, split23, words,
      meta_at, meta_len, crc) = struct.unpack("<4s4H4B4I", data[:32])
     assert (magic, version, header_size, flags) == (b"KMSS", 1, 32, 1)
     assert content == 1 and sc < 4 or content == 2 and sc == 255
     assert zlib.crc32(data[:28] + bytes(4) + data[32:meta_at]) == crc
-    memory, at, blocks = {}, 32 + 8 * sections, []
+    memory, at, blocks, addresses = {}, 32 + 8 * sections, [], []
     for i in range(sections):
         block, _, base, count, _ = struct.unpack("<BBHHH", data[32 + 8 * i:40 + 8 * i])
         blocks.append(block)
+        addresses.append(range(base, base + count))
         for k in range(count):
             assert base + k not in memory
             memory[base + k] = struct.unpack("<H", data[at:at + 2])[0]
             at += 2
     assert blocks == sorted(blocks)         # sub-cores in order, pads last
-    assert split01 == (16 if {1, 2} & set(blocks) else 0)
-    assert split23 == (16 if {3, 4} & set(blocks) else 0)
-    assert content == 2 or set(blocks) - {5} == {sc + 1}
+    for split, first in (split01, 1), (split23, 3):
+        assert split in ((16, 24, 32) if {first, first + 1} & set(blocks) else (0,))
+        if content == 2 or first == 1 + sc // 2 * 2:        # SEQ_CFG of the pair master agrees
+            seq = memory.get(0x1028 + 0x80 * (first - 1))
+            assert seq is None or split == {0: 16, 1: 24, 2: 32}[seq >> 5 & 3]
+    assert content == 2 or set(blocks) - {5} == {sc + 1} | ({sc + 2} if max(split01, split23) > 16 and sc % 2 == 0 else set())
     assert at == meta_at and at + meta_len == len(data)
-    return memory, json.loads(data[meta_at:])
+    meta = json.loads(data[meta_at:])
+    assert [len(lines) for lines in meta["lines"]] == [len(a) for a in addresses]
+    meta["at"] = {a: at for section, lines in zip(addresses, meta["lines"]) for a, at in zip(section, lines)}
+    return memory, meta
 
 
 def assemble_all(source, sc=0):
@@ -74,8 +81,12 @@ def assemble(source, sc=0):
     return assemble_all(source, sc)[0]
 
 
+def state_address(number, sc=0):
+    return 0x1040 + 0x80 * (sc + number // 16) + 2 * (number % 16)      # past 15: the partner's rows
+
+
 def state_word(memory, number=0, sc=0):
-    at = 0x1000 + 0x80 * sc + 0x40 + 2 * number
+    at = state_address(number, sc)
     return memory[at] | memory[at + 1] << 16
 
 
@@ -106,11 +117,16 @@ for k in range(1, 6):
     check(f"PAT{k}", state_word(assemble(f".pat P{k} O0=1\nA : -> A | PAT{k}\n")), 7 << 13 | k << 10)
 check("ALL=Z", state_word(assemble("A : -> A | ALL=Z\n")), 7 << 13 | 6 << 10)
 check("ALL=IDLE", state_word(assemble("A : -> A | ALL=IDLE\n")), 7 << 13 | 7 << 10)
-check("PE", state_word(assemble("A : -> A | PE\n")), 1 << 16)
-check("a full state", state_word(assemble("A : -> A\nB : uio7 ? B : A | CAP, O5=1, HALT, PE\n"), 1),
+check("PE", state_word(assemble("A : -> A | [PE]\n")), 1 << 16)
+check("a full state", state_word(assemble("A : -> A\nB : uio7 ? B : A | CAP, O5=1, HALT, [PE]\n"), 1),
       31 << 27 | 1 << 22 | 0 << 17 | 1 << 16 | 5 << 13 | 2 << 10 | 30 << 5 | 28)
 
-# Directive -> {window offset: word}; every other configuration word must be 0
+# Words a program does not set: programming guide §8.3
+def defaults(lanes=1):
+    return {0x11: 0xFFFF, 0x15: 0xFFFF, 0x1B: 7, 0x1C: 7} | {0x21 + k: k % lanes << 7 for k in range(6)}
+
+
+# Directive -> {window offset: word}; every other configuration word must have its default
 EVENTS = "T1P T1C T2P T2C E0 E1 E2 E3".split()
 FIELDS = {
     ".tmr T1 per=65535 cmp=0xABC rld=15 psc=3 oneshot=1 gate=1 frac=255":
@@ -135,6 +151,9 @@ FIELDS = {
     ".ext mask=MB,SIG mb=3 sig=5 sticky=1": {0x27: 1 << 6 | 1 << 7 | 3 << 10 | 5 << 12 | 1 << 15},
     ".disp src=FAHEAD base=13 width=3": {0x29: 2 | 13 << 2 | 1 << 6},
     ".disp src=IN base=14 width=2": {0x29: 3 | 14 << 2},
+    ".disp src=IN base=uio1 width=2": {0x29: 3 | 9 << 2},
+    ".split 24": {0x28: 1 << 5},
+    ".split 32\n.entry B": {0x28: 2 << 5 | 1},
     ".pat P1 O0=0 O1=1 O2=Z O3=^ O4=SA O5=AUX": {0x2C + k: k + 1 for k in range(6)},
     ".pat P5 O4=IDLE": {0x30: 7 << 12},
     ".pat P2 O0=1\n.pat P3 O0=^": {0x2C: 2 << 3 | 4 << 6},
@@ -165,7 +184,8 @@ for i, name in enumerate("IDLE SA AUX Z".split()):
 for text, words in FIELDS.items():
     memory = assemble(f"{text}\nA : -> A\nB : -> A\n")
     got = {a - 0x1000: w for a, w in memory.items() if a < 0x1040 and w}
-    check(text, got, {a: w for a, w in words.items() if w})
+    lanes = int(text.split("lanes=")[1].split()[0]) if ".shf SA" in text and "lanes=" in text else 1
+    check(text, got, {a: w for a, w in (defaults(lanes) | words).items() if w})
 
 # Every pad on every sub-core: PAD_CFG index p, SRC = 8 + 6n + k, MODE in bits 7:6
 PADS = [f"uo{i}" for i in range(1, 8)] + [f"uio{i}" for i in range(8)]
@@ -219,7 +239,7 @@ for name, (states, config, pads) in EXAMPLES.items():
     memory, meta = read_image(r.stdout)
     for i in range(16):
         check(f"{name} state {i}", state_word(memory, i), states[i] if i < len(states) else 0)
-    check(f"{name} configuration", {a - 0x1000: w for a, w in memory.items() if a < 0x1040 and w}, config)
+    check(f"{name} configuration", {a - 0x1000: w for a, w in memory.items() if a < 0x1040 and w}, {a: w for a, w in (defaults() | config).items() if w})
     check(f"{name} pads", {a: w for a, w in memory.items() if a >= 0x1800}, pads)
     check(f"{name} again", run("--core", "sc0", path, "-o", "-").stdout, r.stdout)
     check(f"{name} T1_PER", meta["config"]["sc0"]["T1_PER"], 433)
@@ -242,6 +262,32 @@ check("named pins", meta["pins"]["sc0"], {
     "E1": {"pin": "uio0", "name": "SDA"}})
 check("QEN", meta["config"]["sc0"]["EVU1.QEN"], 1)
 
+# `.split`: states past 15 go to the partner's rows. `.base 8`: only rows 8 to 15, and the entry is state 8.
+# Any sub-core of a kind; the states are told apart by their jump targets.
+def jumps(count):
+    return "".join(f"S{i} : -> S{i}\n" for i in range(count))
+
+
+for sc in (0, 2):
+    for split in (24, 32):
+        memory, meta = assemble_all(f".split {split}\n{jumps(split)}", sc)
+        check(f"states with .split {split} on sc{sc}", [state_word(memory, i, sc) for i in range(split)],
+              [i << 22 | i << 17 for i in range(split)])
+        own, partner = 0x1000 + 0x80 * sc, 0x1080 + 0x80 * sc
+        check(f"words with .split {split} on sc{sc}", sorted(memory), [
+            *range(own + 0x10, own + 0x32), *range(own + 0x40, own + 0x60),
+            *range(partner + 0x40, partner + 0x40 + 2 * (split - 16))])
+        check(f"number of the last state, .split {split}", meta["symbols"][f"sc{sc}"][f"S{split - 1}"], split - 1)
+    memory, meta = assemble_all(f".base 8\n{jumps(8)}", sc + 1)
+    check(f"states with .base 8 on sc{sc + 1}", [state_word(memory, i, sc + 1) for i in range(8, 16)],
+          [i << 22 | i << 17 for i in range(8, 16)])
+    own = 0x1080 + 0x80 * sc
+    check(f"words with .base 8 on sc{sc + 1}", sorted(memory), [*range(own + 0x10, own + 0x32), *range(own + 0x50, own + 0x60)])
+    check("entry with .base 8", (memory[own + 0x28], meta["target"]["entry"][f"sc{sc + 1}"]), (8, 8))
+memory, _ = assemble_all(".base 8\n.entry S2\n" + jumps(3), 1)
+check(".entry with .base 8", memory[0x10A8], 10)
+
+CHIPS = [f for f in sorted((HERE.parent / "examples").glob("*.s")) if "\n.core" in f.read_text()]
 for expected in sorted((HERE / "expected").glob("*.words")):
     source = HERE.parent / "examples" / f"{expected.stem}.s"
     r = run("--core", "sc0", str(source), "-o", "-")
@@ -251,7 +297,7 @@ for expected in sorted((HERE / "expected").glob("*.words")):
     check(source.name, {a: w for a, w in memory.items() if w}, {int(a, 16): int(w, 16) for a, w in words})
 
 check("every example is tested", {f.stem for f in (HERE.parent / "examples").glob("*.s")},
-      {f.stem for f in (HERE / "expected").glob("*.words")} | {Path(name).stem for name in EXAMPLES})
+      {f.stem for f in (HERE / "expected").glob("*.words")} | {f.stem for f in CHIPS})
 
 
 # ---- 3. Whole chips
@@ -271,7 +317,7 @@ def flatten(core, text, folder):
     return lines
 
 
-for source in sorted((HERE / "chips").glob("*.s")):
+for source in [*sorted((HERE / "chips").glob("*.s")), *CHIPS]:
     r = run(str(source), "-o", "-")
     check(f"{source.name} messages", r.stderr, b"")
     memory, meta = read_image(r.stdout)
@@ -287,9 +333,10 @@ for source in sorted((HERE / "chips").glob("*.s")):
 
     # Every word of a state must point at the line its label is on
     files = [Path(f["file"]).read_text().splitlines() for f in meta["sources"]]
-    for core, lines in zip(cores, meta["lines"][1::2]):
+    for core in cores:
         for label, number in meta["symbols"][core].items():
-            for file, line in lines[2 * number:2 * number + 2]:
+            at = state_address(number, int(core[2]))
+            for file, line in meta["at"][at], meta["at"][at + 1]:
                 check(f"{source.name}: {core} {label}", files[file][line - 1].split()[0], label)
 
 r = run("mixed.s", "-o", "-", cwd=HERE / "chips")

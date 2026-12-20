@@ -3,9 +3,8 @@
 Assembler for the Protocol Emulator. Design: [assembler_design.md](../docs/assembler_design.md);
 output file: [image_format.md](../docs/image_format.md).
 
-**v0.3** assembles the programs of one or all four sub-cores, each with its own 16 states. It has
-every sub-core directive and action of the architecture except sharing program space with the partner
-(`.split`, `.base`).
+**v0.4** assembles the programs of one or all four sub-cores, with every directive and action of the
+architecture. The main core comes next.
 
 ```
 make                                                    build build/proto-asm
@@ -15,11 +14,11 @@ build/proto-asm --dump uart_tx.pei                      print the output file as
 make test                                               needs Python 3, standard library only
 ```
 
-| | v0.3 |
+| | v0.4 |
 |---|---|
 | States | all conditions, pin actions and micro-ops |
-| Directives | `.out`, `.evu`, `.tmr`, `.cnt`, `.shf`, `.match`, `.pre`, `.ext`, `.disp`, `.pat`, `.tap`, `.sbit`, `.entry`, `.core`, `.include`; `.out` and `.evu` take an optional `name=` for the pin |
-| Not yet | `.split`, `.base`, the main core |
+| Directives | `.out`, `.evu`, `.tmr`, `.cnt`, `.shf`, `.match`, `.pre`, `.ext`, `.disp`, `.pat`, `.tap`, `.sbit`, `.entry`, `.split`, `.base`, `.core`, `.include`; `.out` and `.evu` take an optional `name=` for the pin |
+| Not yet | the main core |
 
 Anything not supported yet is reported as error `E0112`, never skipped.
 
@@ -43,8 +42,8 @@ A chip file says which program runs on which sub-core. Two sub-cores driving one
 | `src/emit.c` | encoding, metadata and listing |
 | `src/diag.c` | error messages |
 | `src/image.c`, `src/crc32.c`, `src/dump.c` | the output file |
-| `examples/` | UART transmit and receive, and the other single-core programs of architecture §7 |
+| `examples/` | UART transmit and receive, the other programs of architecture §7, and a whole chip (`i2c_multi_with_uart.s`) |
 | `tests/errors/` | one broken program per error code, with the exact message expected |
 | `tests/chip_errors/` | the same for whole-chip files |
 | `tests/chips/` | chip files, compared with the same programs assembled one at a time |
-| `tests/expected/` | the words expected for the example programs |
+| `tests/expected/` | the words expected for the example programs, from the architecture's reference assembler (`tests/reference.py`) |

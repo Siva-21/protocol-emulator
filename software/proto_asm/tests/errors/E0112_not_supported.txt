@@ -1,9 +1,0 @@
-error[E0112]: `.split` is not supported yet
-  --> E0112_not_supported.s:1:1
-   |
- 1 | .split 24
-   | ^^^^^^
-   |
-   = note: this version gives every sub-core its own 16 states
-
-`E0112_not_supported.s` was not assembled: 1 error

@@ -12,7 +12,7 @@
 // Things a program can use only after a directive has set them up
 enum { USE_MATCH, USE_EXT, USE_DISP, USE_PAT, USES = USE_PAT + SC_PATTERNS };
 
-#define MAX_DIRECTIVES 16
+#define MAX_DIRECTIVES 17
 
 typedef struct {
     ScProgram *prog;
@@ -142,6 +142,7 @@ typedef enum {
     LABEL,          // resolved at the end
     SOURCES,        // a list of choices, stored as one bit each
     PAD_RANGE,      // uio0:8
+    BIT,            // a bit of IN can be written as its pin
 } ParamKind;
 
 typedef struct {
@@ -268,9 +269,10 @@ static const Param EXT[EXT_PARAMS] = {
 };
 
 enum { DISP_SRC, DISP_BASE, DISP_WIDTH, DISP_PARAMS };
+enum { DISP_SRC_IN = 3 };
 static const Param DISP[DISP_PARAMS] = {
     [DISP_SRC]   = { "src",   .field = ".SRC", .shift = 0, CHOICES("SB", "FBNEW", "FAHEAD", "IN") },
-    [DISP_BASE]  = { "base",  .field = ".BASE", .shift = 2, .max = 15 },
+    [DISP_BASE]  = { "base",  .field = ".BASE", .shift = 2, .kind = BIT, .max = 15 },
     [DISP_WIDTH] = { "width", .min = 2, .max = 3 },     // stored as WIDTH3 by parse_disp
 };
 
@@ -393,8 +395,12 @@ static bool read_params(Parser *p, const char *object, int base, const Param *pa
         char text[sizeof ((ScField *)0)->value] = "";
         Span level_at, item;
         switch (param->kind) {
+        case BIT:
         case NUMBER:
-            if (!read_number(p, at, param->min, param->max, param->key, &value)) {
+            if (param->kind == BIT)
+                value = find_name(at, SC_INPUTS, 16);
+            if ((param->kind == NUMBER || value < 0) &&
+                !read_number(p, at, param->min, param->max, param->key, &value)) {
                 ok = false;
                 continue;
             }
@@ -758,6 +764,11 @@ static void parse_disp(Parser *p)
         missing_param(p, p->directive, "width", "`width` is the number of bits: 2 for 4 targets, 3 for 8");
         return;
     }
+    if (v[DISP_BASE].set && v[DISP_SRC].set && v[DISP_SRC].value != DISP_SRC_IN &&
+        find_name(v[DISP_BASE].at, SC_INPUTS, 16) >= 0) {
+        diag_error(p->d, "E0109", v[DISP_BASE].at, "`base` can only be a pin with `src=IN`");
+        diag_help(p->d, "write the number of the lowest bit, 0 to 14");
+    }
     int width = v[DISP_WIDTH].value;
     p->disp_targets = 1 << width;
     set_field(p, "DISP_CFG", ".WIDTH3", CFG_DISP, (uint16_t)((width == 3) << 6), width == 3 ? "1" : "0",
@@ -841,6 +852,57 @@ static void parse_sbit(Parser *p)
         set_field(p, "SEQ_CFG", ".SBIT_SRC", CFG_SEQ, (uint16_t)(k << 13), NAMES[k], at);
 }
 
+// The value of `.split` or `.base`. -1 after an error.
+static int read_rows(Parser *p, const char *const *values, size_t count, const char *help)
+{
+    Span at;
+    char expected[40];
+
+    snprintf(expected, sizeof expected, "a number after `%s`", p->object);
+    if (!expect_word(p, expected, &at))
+        return -1;
+    int i = find_name(at, values, count);
+    if (i < 0) {
+        diag_error(p->d, "E0109", at, "`%.*s` is not a value for `%s`", SPAN(at), p->object);
+        diag_help(p->d, "%s", help);
+        return -1;
+    }
+    return expect_end(p) ? i : -1;
+}
+
+static void parse_split(Parser *p)
+{
+    static const char *const VALUES[] = { "24", "32" };
+    ScProgram *prog = p->prog;
+
+    if (prog->sc % 2) {
+        diag_error(p->d, "E0303", p->directive, "`.split` cannot be used on `sc%d`", prog->sc);
+        diag_help(p->d, "only sc0 can borrow states from sc1, and sc2 from sc3");
+        return;
+    }
+    int i = read_rows(p, VALUES, COUNT(VALUES), "use 24 to borrow 8 states from the partner, or 32 to borrow all 16");
+    prog->split = i == 0 ? 24 : SC_MAX_ROWS;        // after an error: the most, not to report the states too
+    prog->split_at = p->directive;
+    if (i >= 0)
+        set_field(p, "SEQ_CFG", ".SPLIT", CFG_SEQ, (uint16_t)((i + 1) << 5), VALUES[i], p->directive);
+}
+
+static void parse_base(Parser *p)
+{
+    static const char *const VALUES[] = { "8" };
+    ScProgram *prog = p->prog;
+
+    if (prog->sc % 2 == 0) {
+        diag_error(p->d, "E0303", p->directive, "`.base` cannot be used on `sc%d`", prog->sc);
+        diag_help(p->d, "only sc1 and sc3 can lend their first 8 states; sc%d always starts at state 0", prog->sc);
+        return;
+    }
+    if (read_rows(p, VALUES, 1, "the only value is 8: the partner borrows states 0 to 7") < 0)
+        return;
+    prog->base = SC_BASE;
+    prog->base_at = p->directive;
+}
+
 static void parse_entry(Parser *p)
 {
     ScProgram *prog = p->prog;
@@ -860,15 +922,13 @@ static void parse_directive(Parser *p)
 {
     static const char *const NAMES[] = {
         ".out", ".evu", ".tmr", ".shf", ".pre", ".pat", ".entry",
-        ".cnt", ".match", ".ext", ".disp", ".tap", ".sbit",
-        // known, but not in this version
-        ".split", ".base",
+        ".cnt", ".match", ".ext", ".disp", ".tap", ".sbit", ".split", ".base",
         // dealt with by the reader; here for "did you mean"
         ".core", ".include",
     };
     static void (*const PARSE[])(Parser *) = {
         parse_out, parse_evu, parse_tmr, parse_shf, parse_pre, parse_pat, parse_entry,
-        parse_cnt, parse_match, parse_ext, parse_disp, parse_tap, parse_sbit,
+        parse_cnt, parse_match, parse_ext, parse_disp, parse_tap, parse_sbit, parse_split, parse_base,
     };
     enum { FIRST_ONCE = 7 };            // from here on a directive has no object: one line each
     _Static_assert(COUNT(PARSE) <= MAX_DIRECTIVES, "once_at is too small");
@@ -879,11 +939,6 @@ static void parse_directive(Parser *p)
     if (i < 0) {
         diag_error(p->d, "E0102", at, "unknown directive `%.*s`", SPAN(at));
         suggest(p, at, NAMES, COUNT(NAMES));
-        return;
-    }
-    if (i >= (int)COUNT(PARSE)) {
-        diag_error(p->d, "E0112", at, "`%s` is not supported yet", NAMES[i]);
-        diag_note(p->d, "this version gives every sub-core its own 16 states");
         return;
     }
     if (i >= FIRST_ONCE) {
@@ -959,6 +1014,19 @@ static bool parse_action(Parser *p, ScState *s, Actions *a)
 {
     Span at, value;
 
+    if (accept_punct(p, '[')) {
+        if (!expect_word(p, "`PE]`", &at))
+            return false;
+        if (!span_is(at, "PE")) {
+            diag_error(p->d, "E0103", at, "unknown action `[%.*s]`", SPAN(at));
+            diag_help(p->d, "the only one in brackets is `[PE]`");
+            return false;
+        }
+        if (!expect_punct(p, ']', "`]` after `[PE`"))
+            return false;
+        s->pe = true;
+        return true;
+    }
     if (!expect_word(p, "an action", &at))
         return false;
 
@@ -996,8 +1064,9 @@ static bool parse_action(Parser *p, ScState *s, Actions *a)
         return add_pin_action(p, s, a, join(at, value), osel, pop);
     }
     if (span_is(at, "PE")) {
-        s->pe = true;
-        return true;
+        diag_error(p->d, "E0103", at, "unknown action `PE`");
+        diag_help(p->d, "write it as `[PE]`");
+        return false;
     }
     if (at.len == 4 && memcmp(text, "PAT", 3) == 0 && text[3] >= '1' && text[3] <= '5') {
         use(p, USE_PAT + text[3] - '1', at);
@@ -1097,7 +1166,7 @@ static bool resolve(Parser *p, Span label, uint8_t *number)
     for (size_t i = 0; i < prog->state_count; i++) {
         Span at = prog->states[i].label;
         if (at.len == label.len && memcmp(span_text(at), span_text(label), at.len) == 0) {
-            *number = (uint8_t)i;
+            *number = (uint8_t)(prog->base + (int)i);
             return true;
         }
     }
@@ -1134,7 +1203,7 @@ static void check_disp(Parser *p, const ScState *s)
     diag_error(p->d, "E0409", s->t_label, "the first target of `DISP` must have a number divisible by %d", n);
     diag_label(p->d, "this is state %d", s->t);
     diag_note(p->d, "`DISP` puts its bits in the low bits of the state number");
-    if (s->t - over + n < SC_ROWS)
+    if (s->t - over + n < p->prog->base + sc_capacity(p->prog))
         diag_help(p->d, "reorder the states so that `%.*s` is state %d or %d", SPAN(s->t_label),
                   s->t - over, s->t - over + n);
     else
@@ -1157,6 +1226,27 @@ static void check_uses(Parser *p)
     }
 }
 
+static void check_size(Parser *p)
+{
+    const ScProgram *prog = p->prog;
+    int fit = sc_capacity(prog), sc = prog->sc;
+
+    if (prog->state_count <= (size_t)fit)
+        return;
+    size_t extra = prog->state_count - (size_t)fit;
+    const char *plural = extra == 1 ? "" : "s";
+    diag_error(p->d, "E0301", prog->states[fit].label, "too many states: `sc%d` has %zu, but only %d fit", sc,
+               prog->state_count, fit);
+    diag_label(p->d, "this is the %d%s state", fit + 1, fit == SC_MAX_ROWS ? "rd" : "th");
+    if (prog->base)
+        diag_note(p->d, "`sc%d` borrows the other 8 from `sc%d`", sc - 1, sc);
+    if (sc % 2 == 0 && prog->state_count <= SC_MAX_ROWS)
+        diag_help(p->d, "remove %zu state%s, or %s`.split %d` to borrow %d rows from `sc%d`", extra, plural,
+                  prog->split == SC_ROWS ? "add " : "change `.split 24` to ", prog->state_count <= 24 ? 24 : 32, prog->state_count <= 24 ? 8 : 16, sc + 1);
+    else
+        diag_help(p->d, "remove %zu state%s", extra, plural);
+}
+
 static void check_program(Parser *p)
 {
     ScProgram *prog = p->prog;
@@ -1176,6 +1266,9 @@ static void check_program(Parser *p)
         char value[4];
         snprintf(value, sizeof value, "%u", prog->entry);
         set_field(p, "SEQ_CFG", ".ENTRY", CFG_SEQ, prog->entry, value, prog->entry_label);
+    } else if (prog->base) {
+        prog->entry = SC_BASE;
+        set_field(p, "SEQ_CFG", ".ENTRY", CFG_SEQ, SC_BASE, "8", prog->base_at);
     }
 
     for (int k = 0; k < 2; k++) {
@@ -1189,20 +1282,23 @@ static void check_program(Parser *p)
     }
     check_uses(p);
 
-    if (prog->state_count > SC_ROWS) {
-        size_t extra = prog->state_count - SC_ROWS;
-        diag_error(p->d, "E0301", prog->states[SC_ROWS].label,
-                   "too many states: `sc%d` has %zu, but only %d fit", prog->sc, prog->state_count, SC_ROWS);
-        diag_label(p->d, "this is the %dth state", SC_ROWS + 1);
-        diag_help(p->d, "remove %zu state%s", extra, extra == 1 ? "" : "s");
-    } else if (prog->state_count == 0 && p->d->errors == p->errors_before) {
+    check_size(p);
+    if (prog->state_count == 0 && p->d->errors == p->errors_before) {
         diag_error(p->d, "E0302", prog->at, "the program has no states");
         diag_help(p->d, "a state looks like `RUN : T1P ? NEXT : RUN | T1.GO`");
     }
 
-    // An output follows lane k mod lanes unless the source says otherwise (§4.7)
+    // Defaults that are not 0: no compare event (0 would be one at count 0), 8-bit
+    // words, and output k follows lane k mod lanes (§4.7)
+    static const int COMPARE[] = { CFG_T1 + 1, CFG_T2 + 1 }, SHIFTER[] = { CFG_SA, CFG_SB };
+    for (int k = 0; k < 2; k++) {
+        if (!prog->cfg_at[COMPARE[k]].line)
+            prog->cfg[COMPARE[k]] = 0xFFFF;
+        if (!prog->cfg_at[SHIFTER[k]].line)
+            prog->cfg[SHIFTER[k]] = 8 - 1;
+    }
     for (int k = 0; k < SC_OUTPUTS; k++)
-        if (prog->outputs[k].at.line && !p->lane_set[k])
+        if (!p->lane_set[k])
             prog->cfg[CFG_OUT + k] |= (uint16_t)(k % p->sa_lanes << 7);
 
     for (int k = 0; k < SC_OUTPUTS; k += 2) {
@@ -1215,11 +1311,16 @@ static void check_program(Parser *p)
     }
 }
 
+int sc_capacity(const ScProgram *prog)
+{
+    return prog->base ? SC_ROWS - prog->base : prog->split;
+}
+
 void sc_assemble(ScProgram *prog, const CoreSource *in, int sc, Diag *d)
 {
     Parser p = { .prog = prog, .d = d, .sa_lanes = 1, .errors_before = d->errors };
 
-    *prog = (ScProgram){ .at = in->at, .sc = sc };
+    *prog = (ScProgram){ .at = in->at, .sc = sc, .split = SC_ROWS };
     for (int k = 0; k < SC_OUTPUTS; k++)
         prog->outputs[k].pad = -1;
 

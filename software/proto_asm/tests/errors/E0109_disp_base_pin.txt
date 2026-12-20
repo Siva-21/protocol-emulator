@@ -1,0 +1,9 @@
+error[E0109]: `base` can only be a pin with `src=IN`
+  --> E0109_disp_base_pin.s:1:19
+   |
+ 1 | .disp src=SB base=ui4 width=2
+   |                   ^^^
+   |
+   = help: write the number of the lowest bit, 0 to 14
+
+`E0109_disp_base_pin.s` was not assembled: 1 error

@@ -1,0 +1,10 @@
+error[E0304]: `sc1` must start at state 8
+  --> E0304_no_base.s:4:7
+   |
+ 4 | .core sc1
+   |       ^^^
+   |
+   = note: `sc0` borrows states 0 to 7 with `.split 24` (line 2)
+   = help: add `.base 8` to `sc1`; it then has room for 8 states
+
+`E0304_no_base.s` was not assembled: 1 error

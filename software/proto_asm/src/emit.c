@@ -15,6 +15,13 @@ uint32_t sc_encode_state(const ScState *s)
            (uint32_t)s->ops[0] << 5 | s->ops[1];
 }
 
+int sc_state_address(const ScProgram *prog, int number)
+{
+    bool own = number < SC_ROWS;
+
+    return SC_WINDOW(own ? prog->sc : prog->sc + 1) + SC_PROG_BASE + 2 * (own ? number : number - SC_ROWS);
+}
+
 int sc_pad_driver(const ScProgram *prog, int pad)
 {
     for (int k = 0; k < SC_OUTPUTS; k++)
@@ -123,7 +130,7 @@ static void write_symbols(StrBuf *json, const ScProgram *prog)
     for (size_t i = 0; i < prog->state_count; i++) {
         str_add(json, "%s", i ? "," : "");
         add_label(json, prog->states[i].label);
-        str_add(json, ":%zu", i);
+        str_add(json, ":%d", prog->base + (int)i);
     }
 }
 
@@ -191,28 +198,45 @@ static void write_metadata(const Chip *chip, const Diag *d, const char *lines, I
     str_free(&json);
 }
 
+// Program rows `first` to `end` - 1 of one sub-core; states that do not exist are 0
+static void add_rows(Image *img, const ScProgram *prog, int first, int end, StrBuf *lines)
+{
+    uint16_t words[2 * SC_ROWS] = {0};
+    ImageBlock block = BLOCK_SC0 + prog->sc + first / SC_ROWS;
+
+    str_add(lines, ",[");
+    for (int number = first; number < end; number++) {
+        int i = number - prog->base;
+        bool used = i < (int)prog->state_count;
+        uint32_t word = used ? sc_encode_state(&prog->states[i]) : 0;
+        words[2 * (number - first)] = word & 0xFFFF;
+        words[2 * (number - first) + 1] = word >> 16;
+        for (int half = 0; half < 2; half++)
+            add_line(lines, number == first && half == 0, used ? prog->states[i].label : (Span){0});
+    }
+    str_add(lines, "]");
+    add_section(img, block, KIND_PROG, sc_state_address(prog, first), words, 2 * (end - first));
+}
+
 // Configuration and program of one sub-core
 static void add_sub_core(Image *img, const ScProgram *prog, StrBuf *lines)
 {
-    ImageBlock block = BLOCK_SC0 + prog->sc;
-    uint16_t rows[2 * SC_ROWS] = {0};
+    uint8_t *split = &img->split[prog->sc / 2];
 
-    img->split[prog->sc / 2] = 16;
-    add_section(img, block, KIND_CFG, SC_WINDOW(prog->sc) + SC_CFG_BASE, prog->cfg, SC_CFG_WORDS);
+    if (prog->sc % 2 == 0)
+        *split = (uint8_t)prog->split;
+    else if (!*split)                   // the partner alone: its `.base` shows the split it is made for
+        *split = prog->base ? 24 : 16;
+
+    add_section(img, BLOCK_SC0 + prog->sc, KIND_CFG, SC_WINDOW(prog->sc) + SC_CFG_BASE, prog->cfg, SC_CFG_WORDS);
     str_add(lines, "%s[", lines->len ? "," : "");
     for (int i = 0; i < SC_CFG_WORDS; i++)
         add_line(lines, i == 0, prog->cfg_at[i]);
-
-    for (size_t i = 0; i < prog->state_count; i++) {
-        uint32_t word = sc_encode_state(&prog->states[i]);
-        rows[2 * i] = word & 0xFFFF;
-        rows[2 * i + 1] = word >> 16;
-    }
-    add_section(img, block, KIND_PROG, SC_WINDOW(prog->sc) + SC_PROG_BASE, rows, 2 * SC_ROWS);
-    str_add(lines, "],[");
-    for (size_t i = 0; i < 2 * SC_ROWS; i++)
-        add_line(lines, i == 0, i / 2 < prog->state_count ? prog->states[i / 2].label : (Span){0});
     str_add(lines, "]");
+
+    add_rows(img, prog, prog->base, SC_ROWS, lines);
+    if (prog->split > SC_ROWS)          // written to the partner
+        add_rows(img, prog, SC_ROWS, prog->split, lines);
 }
 
 void chip_write_image(const Chip *chip, const Diag *d, Image *img)
@@ -267,7 +291,7 @@ static void list_sub_core(const Chip *chip, const ScProgram *prog, FILE *out)
         width = len > width ? len : width;
     }
 
-    fprintf(out, "\nsc%d states (%zu of %d)\n", prog->sc, prog->state_count, SC_ROWS);
+    fprintf(out, "\nsc%d states (%zu of %d)\n", prog->sc, prog->state_count, sc_capacity(prog));
     fprintf(out, "  no  address  word      cond   T   F  PE  OSEL POP  OPA     OPB     %*s  source\n", width,
             "line");
     for (size_t i = 0; i < prog->state_count; i++) {
@@ -279,14 +303,14 @@ static void list_sub_core(const Chip *chip, const ScProgram *prog, FILE *out)
             len = (size_t)(comment - line);
         while (len && (line[len - 1] == ' ' || line[len - 1] == '\t'))
             len--;
-        fprintf(out, "  %2zu  0x%04X   %08X  %-5s %2u  %2u   %u   %u    %u    %-7s %-7s %*s  %.*s\n", i,
-                (unsigned)(SC_WINDOW(prog->sc) + SC_PROG_BASE + 2 * i), (unsigned)sc_encode_state(s),
+        fprintf(out, "  %2d  0x%04X   %08X  %-5s %2u  %2u   %u   %u    %u    %-7s %-7s %*s  %.*s\n", prog->base + (int)i,
+                (unsigned)sc_state_address(prog, prog->base + (int)i), (unsigned)sc_encode_state(s),
                 s->t == s->f ? "-" : SC_CONDITIONS[s->cond], s->t, s->f, s->pe, s->osel, s->pop,
                 SC_MICRO_OPS[s->ops[0]], SC_MICRO_OPS[s->ops[1]], width, listing_place(chip, s->label),
                 (int)len, line);
     }
 
-    fprintf(out, "\nsc%d configuration (words not listed are 0)\n", prog->sc);
+    fprintf(out, "\nsc%d configuration (words not listed have their default)\n", prog->sc);
     for (int w = 0; w < SC_CFG_WORDS; w++) {
         if (!prog->cfg_at[w].line)
             continue;

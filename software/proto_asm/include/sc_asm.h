@@ -40,8 +40,11 @@ typedef struct {
 typedef struct {
     Span          at;                   // its `.core` line, or the top of the file
     int           sc;                   // target sub-core, 0-3
-    ScState      *states;               // a state's number is its index
+    ScState      *states;               // a state's number is base + its index
     size_t        state_count;
+    int           split;                // `.split`: 16 (none), 24 or 32 states
+    int           base;                 // `.base`: 0 or 8
+    Span          split_at, base_at;    // line 0 if not given
     uint16_t      cfg[SC_CFG_WORDS];
     Span          cfg_at[SC_CFG_WORDS]; // line 0 if the source does not set the word
     ScField      *fields;
@@ -59,6 +62,8 @@ typedef struct {
 void sc_assemble(ScProgram *prog, const CoreSource *in, int sc, Diag *d);
 void sc_free(ScProgram *prog);
 
+int sc_capacity(const ScProgram *prog);                     // states that fit
+int sc_state_address(const ScProgram *prog, int number);    // a row past 15 is the partner's
 uint32_t sc_encode_state(const ScState *s);
 
 // What drives a pad: 0-5 an output, DRIVER_TAP + lane an SA lane through `.tap`, -1 nothing.

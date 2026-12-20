@@ -33,7 +33,7 @@ void lex_next(Lexer *lx)
         } else if (text[end] == '-' && end + 1 < len && text[end + 1] == '>') {
             tok.kind = TOK_ARROW;
             end += 2;
-        } else if (text[end] && strchr(":?|,=^", text[end])) {
+        } else if (text[end] && strchr(":?|,=^[]", text[end])) {
             tok.kind = TOK_PUNCT;
             tok.punct = text[end++];
         } else if (text[end] == '"') {

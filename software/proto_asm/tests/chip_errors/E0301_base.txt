@@ -1,0 +1,10 @@
+error[E0301]: too many states: `sc1` has 9, but only 8 fit
+  --> E0301_base.s:11:1
+   |
+11 | S8 : -> S0
+   | ^^ this is the 9th state
+   |
+   = note: `sc0` borrows the other 8 from `sc1`
+   = help: remove 1 state
+
+`E0301_base.s` was not assembled: 1 error

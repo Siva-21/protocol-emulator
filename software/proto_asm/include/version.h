@@ -1,7 +1,7 @@
 #ifndef VERSION_H
 #define VERSION_H
 
-#define PROTO_ASM_VERSION "0.3.0"
+#define PROTO_ASM_VERSION "0.4.0"
 
 // The Makefile passes the git commit the tool is built from.
 #ifndef PROTO_ASM_COMMIT

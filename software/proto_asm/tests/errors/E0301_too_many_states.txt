@@ -4,6 +4,6 @@ error[E0301]: too many states: `sc0` has 18, but only 16 fit
 17 | S16 : -> S17
    | ^^^ this is the 17th state
    |
-   = help: remove 2 states
+   = help: remove 2 states, or add `.split 24` to borrow 8 rows from `sc1`
 
 `E0301_too_many_states.s` was not assembled: 1 error

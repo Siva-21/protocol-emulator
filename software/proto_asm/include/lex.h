@@ -7,7 +7,7 @@ typedef enum {
     TOK_END,        // end of the line or start of a comment
     TOK_WORD,       // letters, digits, '_' and '.': RUN, T1.GO, .out, 433
     TOK_ARROW,      // ->
-    TOK_PUNCT,      // one of : ? | , = ^
+    TOK_PUNCT,      // one of : ? | , = ^ [ ]
     TOK_STRING,     // "uart_tx.s", with its quotes
     TOK_BAD,        // any other character
 } TokenKind;

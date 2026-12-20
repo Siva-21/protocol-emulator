@@ -58,6 +58,32 @@ static void check_pins(const Chip *chip, Diag *d)
     }
 }
 
+// The two sub-cores of a pair must not use the same program rows.
+static void check_pairs(const Chip *chip, Diag *d)
+{
+    for (int i = 0; i + 1 < chip->count; i++) {
+        const ScProgram *master = &chip->programs[i], *partner = master + 1;
+        if (master->sc % 2 || partner->sc != master->sc + 1 || master->split == SC_ROWS)
+            continue;
+        if (master->split == SC_MAX_ROWS) {
+            diag_error(d, "E0304", partner->at, "`sc%d` has no program space left", partner->sc);
+            diag_note(d, "`sc%d` borrows all of it with `.split 32` (%s)", master->sc,
+                      span_place(master->split_at, partner->at));
+            if (master->state_count <= 24 && partner->state_count <= SC_BASE)
+                diag_help(d, "use `.split 24` on `sc%d` and `.base 8` on `sc%d`: both programs fit", master->sc,
+                          partner->sc);
+            else
+                diag_help(d, "move one of the programs to the other pair, sc%d and sc%d", 2 - master->sc,
+                          3 - master->sc);
+        } else if (!partner->base) {
+            diag_error(d, "E0304", partner->at, "`sc%d` must start at state 8", partner->sc);
+            diag_note(d, "`sc%d` borrows states 0 to 7 with `.split 24` (%s)", master->sc,
+                      span_place(master->split_at, partner->at));
+            diag_help(d, "add `.base 8` to `sc%d`; it then has room for 8 states", partner->sc);
+        }
+    }
+}
+
 void chip_assemble(Chip *chip, const Program *source, Diag *d)
 {
     *chip = (Chip){ .source = source };
@@ -67,8 +93,10 @@ void chip_assemble(Chip *chip, const Program *source, Diag *d)
             sc_assemble(&chip->programs[chip->count++], core, sc, d);
     }
     // Only for cores that are correct: one mistake must not cause several messages
-    if (!d->errors)
+    if (!d->errors) {
+        check_pairs(chip, d);
         check_pins(chip, d);
+    }
 }
 
 void chip_free(Chip *chip)
