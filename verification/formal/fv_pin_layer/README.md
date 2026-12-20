@@ -8,7 +8,10 @@ glitch filter; bus target 0x1800-0x181F). Spec:
 
 **Status (2026-12-12, RTL `e811967`):** properties coded from the approved testplan
 ([testplan/pin_layer_fv_testplan.md](testplan/pin_layer_fv_testplan.md)): 23 asserts,
-14 assumes, 32 covers. No issues found.
+14 assumes, 32 covers. No pin_layer RTL issues found. KAN-33 (a subcore spec conflict
+on tap_oe, resolved in RTL `1b2f419`, Subcore spec v1.1 D-SC-22) affected only the
+assumptions 4405 / 4408, see below. RTL unchanged since `e811967`; formal closed
+(2026-12-20).
 
 - prove (abc pdr): all 23 asserts proved unbounded (24 min). 4101 and 4102 are both
   constant 1 after `prep` (`wready_o` / `rready_o` tied), so yosys merges them into one

@@ -19,7 +19,8 @@ WAIT vector). Spec:
 - cover_long (depth 4100): `cov_5306_first_tick4096` not reached; the task
   stops at its 2-hour limit near step 3845 (needs 4097). Left open: the ÷4096
   period itself (5306) is proved by prove.
-- No RTL issue found. 5801 first failed in the reset clock (the IRQ flop is held
+- No issues, no JIRAs. RTL unchanged since `e811967`; formal closed (2026-12-20).
+- 5801 first failed in the reset clock (the IRQ flop is held
   at 0 there); the assert and the testplan row now apply to clocks out of reset.
 - 5508–5511 (two-copy checks in the testplan) are coded on a single trace: no
   effect in W+1 for 5508/5509, a keyed comparison with symbolic keys for

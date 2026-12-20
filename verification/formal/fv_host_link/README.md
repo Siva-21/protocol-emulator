@@ -16,6 +16,14 @@ frame into one 16-bit bus access as master 0). Spec:
   above are without them.
 - The results use the KAN-27 host rule (1103: CS_n high for at least 20 clocks after a
   full frame) and ready within 10 clocks (1201/1202: CRC busy, 8 bits + 2 stuff bits).
+- RTL unchanged since `f71c1c8`; formal closed (2026-12-20).
+
+Issues (all resolved):
+
+| Issue folder | JIRA | Fault | Resolution |
+|---|---|---|---|
+| [miso_changes_before_sck_fall](issues/miso_changes_before_sck_fall/notes.md) | [KAN-24](https://aries-x.atlassian.net/browse/KAN-24) | RTL | Fixed in `f71c1c8` (#7): `miso_en` updated only on SCK falls; 1111 proved |
+| none (host-rule question) | [KAN-27](https://aries-x.atlassian.net/browse/KAN-27) | spec | Host keeps CS_n high ≥ 20 clocks after a full frame; assumed in 1103 |
 
 ## Layout
 
