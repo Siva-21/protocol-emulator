@@ -17,7 +17,7 @@ SOFT_RESET.
 | sby task / step | `prove_m` (IS_MASTER = 1), abc `pdr --keep-going`, output 1, CEX in frame 6, replay fails at step 8 (VCD time 60 is the change of `q_o`). Run of 2026-12-03. Same issue in `trace_10.vcd` of the same run (OUT2 write `0x1a96`, INV = 1, `q_o = 0x04` from time 120), not copied. RTL at commit `e811967`; props untracked (not yet committed) |
 | Root cause | see below |
 | Fault | RTL (`sc_out.v`) against Impl spec §4.15 / Manual §7.5 |
-| Resolution | open: RTL to hold `q` / `qoe` at 0 until the first SOFT_RESET. GitHub issue: TBD |
+| Resolution | Fixed in RTL commit `1b2f419` (#14): new flop `srst_seen` in `sc_out.v` holds `q`, `qoe`, taps and `tap_oe` at 0 until the first SOFT_RESET (Impl spec v1.1 §4.13, §4.15, D-SC-21). The `qoe` gap below was real too (3303). Bench: the output model holds the same outputs, and 3826, 3828, 3902, 3903, 3908 are checked after the first SOFT_RESET. JIRA [KAN-35](https://aries-x.atlassian.net/browse/KAN-35); re-run pending |
 
 ## Spec
 

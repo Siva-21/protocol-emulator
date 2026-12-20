@@ -1,12 +1,12 @@
 # partner_step_runs_in_32_0
 
 A partner sub-core (IS_MASTER = 0) that has a STEP armed when `m_split_i`
-changes to 32/0 still executes that step in the first 32/0 clock: the state
-machine advances and the entry micro-ops fire. The Requirements, the
-Architecture and the Impl spec prose hold a 32/0 partner halted with its datapath
-and outputs idle; the Impl spec §4.3 equations (which the RTL follows) let an
-armed step run. Spec conflict: a decision is needed before the RTL or the bench
-changes.
+changes to 32/0 still executes that step in the first 32/0 clock. **Not reachable
+on the chip (KAN-38): a bench gap.** `step_q` = 1 and the start of 32/0 in one
+clock need a CTRL STEP write to the partner and a SEQ_CFG write to the master in
+the same clock, and the pair has one bus (shared `addr_i` / `wdata_i`, one-hot
+`req_i`). The partner bench had `m_split_i` as a free input with no link to the
+bus; assumption 3515 adds it. No RTL change.
 
 | File | Content |
 |---|---|
@@ -21,8 +21,8 @@ changes.
 | sby task / step | `prove_p_a2` (IS_MASTER = 0, asserts 360x), abc `pdr --keep-going`, output 14, CEX in frame 5, fails at step 12. Run of 2026-12-09. RTL at commit `e811967`; props untracked (not yet committed) |
 | Other properties failing on the same cause | partner only: 3115, 3602, 3606 (`dbg_counter`, `dbg_sb_sr`, `dbg_t1_count`, `dbg_t2_count`), 3609, 3610, 3612, 3614, 3616, 3617, 3618, 3713, 3720, 3721, 3722, 3726: every partner trace of `prove_p_a`, `prove_p_a1-3` and `prove_p_b` has a STEP armed before the change to 32/0 (except the 3302 / 3908 traces) |
 | Root cause | see below |
-| Fault | Spec: Impl spec §4.3 equations against Impl spec §5 (F2 note, D-SC-8), Requirements SC-PRG-03 and Architecture §4.10 |
-| Resolution | open: spec owner to decide. JIRA: TBD |
+| Fault | Property / assumption: the partner bench missed the pair-bus link of `m_split_i` (first filed as a spec conflict between Impl spec §4.3 and D-SC-8 / SC-PRG-03 / Architecture §4.10) |
+| Resolution | Bench: new assumption 3515 `asm_3515_m_split_change_needs_bus` in `src/fv_subcore_e2e.sv` (m_split_i changes only after a clock with req_i = 0); to be proved as an assert on sc_pair, then the partner tasks re-run. Spec: Impl spec §4.3 note on why step_q needs no gate (spec owner). RTL: no change. JIRA [KAN-38](https://aries-x.atlassian.net/browse/KAN-38) |
 
 ## Spec
 
@@ -84,14 +84,29 @@ fv_running = !fv_partner_m32 && (!fv_halted || fv_step_q);   // no step in 32/0
 - Reachable: a STEP to the partner followed one clock later by the master's
   SEQ_CFG.SPLIT write to 32/0 (two host writes on consecutive clocks).
 
-## Options
+## Why it cannot happen (KAN-38)
 
-1. "Held halted" wins (Requirements, Architecture, D-SC-8): RTL change,
-   `running = ~halted_eff | (step_q & ~force_h)` (and `step_q` cleared when
-   `force_h` is set); Impl spec §4.3 `running` equation updated the same way.
-   Bench unchanged.
-2. The §4.3 equations win: the bench's `fv_running` becomes
-   `!fv_halted_eff || fv_step_q`; Impl spec §5 / D-SC-8 reworded to "a STEP
-   written while in 32/0 is ignored; a step armed in the clock before still runs".
+- `step_q` is 1 only in the clock after the CTRL STEP write to the partner.
+- The partner's `m_split_i` is the master's `split_o = seq_cfg[6:5]`
+  (`subcore.v`), a register: it shows a SEQ_CFG write to the master from the
+  clock after that write.
+- So both at time 80 need both writes at time 60. In `sc_pair` master and
+  partner share `addr_i` / `wdata_i` and `req_i` is one-hot: one write per clock.
+- Consecutive clocks are safe: STEP then SPLIT runs the step before 32/0 starts;
+  SPLIT then STEP has `force` set when the STEP arrives, so it is not armed.
+- In the trace, `m_split_i` changes at 80 while the partner was accessed at 60.
+  On the chip the earliest 32/0 start after the STEP at 60 is 100.
+- The spec owner checked the same on sc_pair: the partner's `step_q` = 1 and
+  32/0 are never true together.
 
-After the decision, 3710 `partner_32_state_holds` is the direct check of the rule.
+## Fix in the bench
+
+```systemverilog
+asm_3515_m_split_change_needs_bus: assume property(
+  @(posedge clk) disable iff (!rst_n)
+    (IS_MASTER == 0 && $past(rst_n) && m_split_i != $past(m_split_i)) -> !$past(req_i)
+);
+```
+
+Next: prove it as an assert on sc_pair, re-run `prove_p_a1-3` and `prove_p_b`;
+partner properties that still fail have another cause.

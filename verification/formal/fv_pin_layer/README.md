@@ -8,14 +8,22 @@ glitch filter; bus target 0x1800-0x181F). Spec:
 
 **Status (2026-12-12, RTL `e811967`):** properties coded from the approved testplan
 ([testplan/pin_layer_fv_testplan.md](testplan/pin_layer_fv_testplan.md)): 23 asserts,
-14 assumes, 32 covers. No issues found.
+14 assumes, 32 covers. No pin_layer RTL issues found. KAN-33 (a subcore spec conflict
+on tap_oe, resolved in RTL `1b2f419`, Subcore spec v1.1 D-SC-22) affected only the
+assumptions 4405 / 4408, see below. RTL unchanged since `e811967`; formal closed
+(2026-12-20).
 
 - prove (abc pdr): all 23 asserts proved unbounded (24 min). 4101 and 4102 are both
   constant 1 after `prep` (`wready_o` / `rready_o` tied), so yosys merges them into one
   check, named 4102 in the log (22 outputs).
-- prove_no_oc: all 23 asserts proved without the over-constraints 4405 / 4408
-  (tap_oe = qoe of O5; the Subcore spec does not guarantee it in the clock after a
-  SOFT_RESET, SC-OUT-05 against Impl spec §4.15): no assert depends on them.
+- prove_no_oc: all 23 asserts proved without 4405 / 4408 (tap_oe = qoe of O5): no
+  assert depends on them. They were over-constraints with Subcore spec v1.0 (SOFT_RESET
+  cleared tap_oe, SC-OUT-05 against Impl spec §4.15) and are exact since v1.1 (D-SC-22,
+  KAN-33).
+- Subcore spec v1.1 (RTL `1b2f419`, KAN-33 / KAN-35) changes only the sub-core side:
+  the sub-core outputs are held at 0 until its first SOFT_RESET (D-SC-21) and tap_oe =
+  qoe[5] on SOFT_RESET (D-SC-22). The assumptions here still hold (4401-4404 keep the
+  reset part only), so the results above stand; comments and testplan updated.
 - bmc (smtbmc bitwuzla, depth 40 = 20 clocks): no failure.
 - cover (smtbmc bitwuzla, depth 40): all 32 covers reached (steps 4 to 18).
 

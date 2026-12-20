@@ -88,7 +88,7 @@
 <td>1102</td><td>Assume: spi_sck_i = 0 while rst_n = 0 and while spi_csn_i = 1 (mode 0 idle level, also at reset release).</td><td>None</td><td>H-1, HL-01, Impl spec §7 reset</td><td></td><td></td>
 </tr>
 <tr>
-<td>1103</td><td>Assume: after a frame with 40 SCK rises, spi_csn_i stays 1 for at least 20 clocks (two SCK periods at clk/10) before the next frame. No minimum after an aborted frame (no access pending).</td><td>SPI host frame model + CS_n high counter</td><td>KAN-27 (replaces the H-2 minimum), V6</td><td></td><td></td>
+<td>1103</td><td>Assume: after a frame with 40 SCK rises, spi_csn_i stays 1 for at least 20 clocks (two SCK periods at clk/10) before the next frame. No minimum after an aborted frame (no access pending).</td><td>SPI host frame model + CS_n high counter</td><td>KAN-27 (replaces the H-2 minimum), V6</td><td></td><td>Host rule from KAN-27 (replaces the H-2 minimum).</td>
 </tr>
 <tr>
 <td rowspan="3">4</td><td rowspan="3"><code>spi_csn_i</code></td><td rowspan="3">Host</td><td rowspan="3">Input</td><td rowspan="3">Host to Host link</td>
@@ -118,7 +118,7 @@
 <td>1110</td><td>Assert: MISO read-data integrity must be checked (at the SCK rises of bits 25–40, MISO = R[7]..R[0], R[15]..R[8], with R the bus read data of that frame's read, including with 0–10 wait clocks).</td><td>SPI host frame model + bus target scoreboard with a symbolic bit index (one bit of R, any of the 16) + MISO checker</td><td>Impl spec §3, T1, T2, HL-05, D-HL-5, V2, V4</td><td></td><td></td>
 </tr>
 <tr>
-<td>1111</td><td>Assert: MISO bit timing must be checked (inside the read-data window, spi_miso_o changes only at E3 after an SCK fall and holds until E3 after the next fall).</td><td>SCK edge timer + MISO checker</td><td>Impl spec §3 port table, T5</td><td></td><td></td>
+<td>1111</td><td>Assert: MISO bit timing must be checked (inside the read-data window, spi_miso_o changes only at E3 after an SCK fall and holds until E3 after the next fall).</td><td>SCK edge timer + MISO checker</td><td>Impl spec §3 port table, T5</td><td></td><td>Failed on RTL e811967 (MISO changed at E3 after the 24th SCK rise, issues/miso_changes_before_sck_fall); fixed in KAN-24 (f71c1c8, #7), proved.</td>
 </tr>
 <tr>
 <td>7</td><td><code>bus_wready_i</code></td><td>System bus</td><td>Input</td><td>System bus to Host link</td>

@@ -47,7 +47,7 @@
 
 | Document | Version / date | Used for |
 |---|---|---|
-| `docs/Implementation_spec/Subcore_Implementation_Specification.pdf` ("Impl spec") | v1.0, 15 Nov 2026 (authoritative for this testplan) | §1 decisions O-02, O-03, O-04, O-11, D-SC-12, D-SC-16..20, D-CG-1; §2 micro-architecture text; §3 interface, port timing, bus window, requirements on neighbours; §4.0 storage and reset values; §4.1 read map and debug layout (register map only); §5 run control; §6 T1–T6; §7 clocking and reset; §8.1 P-1..P-7; §8.2 V1–V7; §8.4 D-SC-1..20 |
+| `docs/Implementation_spec/Subcore_Implementation_Specification.pdf` ("Impl spec") | v1.1, 17 Dec 2026 (authoritative for this testplan; v1.0 of 15 Nov 2026 until KAN-33 / KAN-35) | §1 decisions O-02, O-03, O-04, O-11, D-SC-12, D-SC-16..22, D-CG-1; §2 micro-architecture text; §3 interface, port timing, bus window, requirements on neighbours; §4.0 storage and reset values; §4.1 read map and debug layout (register map only); §5 run control; §6 T1–T6; §7 clocking and reset; §8.1 P-1..P-7; §8.2 V1–V9; §8.4 D-SC-1..22. v1.1 adds srst_seen (D-SC-21: q, qoe, taps, tap_oe held at 0 until the first SOFT_RESET) and tap_oe = qoe[5] in the SOFT_RESET clock (D-SC-22) |
 | `docs/Architecture_spec/PE-1.0-Microarchitecture-Requirements.pdf` ("Requirements") | derived from Architecture 1.0 (27 Oct 2026) | G-01..G-10, SC-01..SC-STS-05, SC-DBG-01..02, SC-CFG-01..02, SB-01..SB-05, §12 cross-block timing, VER-04, VER-05 |
 | `docs/Architecture_spec/Protocol-Emulator-Architecture-1.0.pdf` ("Architecture") | 1.0, frozen 27 Oct 2026 (golden reference for behaviour) | §4.1–§4.11 ISA, execution rules, conditions, pin codes, micro-ops, datapath, outputs, EXT, DISP, elastic store, configuration map; §6.2 window; §6.5 bring-up |
 | `docs/Implementation_spec/Sysbus_Implementation_Specification.pdf` ("Sysbus spec") | v1.0, 15 Nov 2026 | bus protocol, sub-core select and read data in W+1, D-BUS-9 |
@@ -315,7 +315,7 @@
 <tr>
 <td rowspan="16">12</td><td rowspan="16"><code>q_o</code></td><td rowspan="16">Pin layer</td><td rowspan="16">Output</td><td rowspan="16">Subcore to Pin layer</td>
 <td rowspan="16">6 bits, flops: value registers of O0–O5 (value XOR INV). Each output follows a fixed value, an SA lane or an AUX source. 0 after reset until the first SOFT_RESET (pads 'none').</td>
-<td>3302</td><td>Assert: q_o = 0 from reset until the clock after the first accepted CTRL.SOFT_RESET.</td><td>None</td><td>Impl spec §4.15, D-SC-15, VER-06</td><td></td><td></td>
+<td>3302</td><td>Assert: q_o = 0 from reset until the clock after the first accepted CTRL.SOFT_RESET.</td><td>None</td><td>Impl spec §4.13, §4.15, D-SC-15, D-SC-21, VER-06</td><td></td><td>Failed on RTL e811967 (KAN-35); RTL fixed in 1b2f419 (srst_seen, D-SC-21).</td>
 </tr>
 <tr>
 <td>3720</td><td>Assert: pin actions and micro-ops fire only in entry clocks: once per entry, not while the state waits on itself, not while halted.</td><td>Sequencer model + run-control model</td><td>Architecture §4.2, SC-ACT-01, SC-02</td><td></td><td>Clocks after a change of any OUTk.INV are excluded: a bus write to INV changes q through q_n = val ^ INV without any action (Impl spec §4.13).</td>
@@ -327,7 +327,7 @@
 <td>3901</td><td>Assert: a state's pin action is on q_o one clock after the state is entered.</td><td>Sequencer model + output model</td><td>G-04, Architecture §2 latency contract, Impl spec §6 T1</td><td></td><td></td>
 </tr>
 <tr>
-<td>3902</td><td>Assert: pin code values: code 1 drives logical 0, 2 drives 1, 4 toggles the logical value, 5 follows the SA lane LANE, 6 follows the AUX source, 7 returns to the initial source with value IDLE; code 3 keeps the value; q = logical value XOR INV.</td><td>Output model</td><td>Architecture §4.4, §4.7, SC-OUT-01</td><td></td><td></td>
+<td>3902</td><td>Assert: pin code values: code 1 drives logical 0, 2 drives 1, 4 toggles the logical value, 5 follows the SA lane LANE, 6 follows the AUX source, 7 returns to the initial source with value IDLE; code 3 keeps the value; q = logical value XOR INV.</td><td>Output model</td><td>Architecture §4.4, §4.7, SC-OUT-01, D-SC-21</td><td></td><td>Checked after the first SOFT_RESET: before it q is held at 0 (Impl spec v1.1 §4.13, D-SC-21; covered by 3302). The output model holds q, qoe, taps and tap_oe the same way; mode, v and oe are not held. Code 7 sets v = IDLE for every INIT (Impl spec §4.13), so a later code 3 (VAL) shows IDLE also after INIT = SA or AUX.</td>
 </tr>
 <tr>
 <td>3904</td><td>Assert: OSEL 6 applies the pin code to O0 .. O(min(LANES, 6) − 1) only.</td><td>Output model</td><td>Architecture §4.4, SC-ACT-02</td><td></td><td></td>
@@ -342,7 +342,7 @@
 <td>3907</td><td>Assert: AUX source integrity must be checked (CLK1, CLK2, SA lane 0 XOR CLK1, NPART, SB last sample, IN_R[EVU0.PIN], IN_R[EVU1.PIN], 0).</td><td>Output model + timer, SA, SB models</td><td>SC-OUT-02, Architecture §4.7</td><td></td><td></td>
 </tr>
 <tr>
-<td>3908</td><td>Assert: an output with AUX = NPART shows the inverse of the logical value of output k XOR 1 of the same clock, changing on the same edge.</td><td>Output model</td><td>SC-OUT-03, Architecture §4.7, D-SC-20</td><td></td><td>The logical values are q_o XOR the INV of the previous clock: q is loaded with q_n = val ^ INV, so a bus write to INV shows on q one clock later (Impl spec §4.13).</td>
+<td>3908</td><td>Assert: an output with AUX = NPART shows the inverse of the logical value of output k XOR 1 of the same clock, changing on the same edge.</td><td>Output model</td><td>SC-OUT-03, Architecture §4.7, D-SC-20</td><td></td><td>The logical values are q_o XOR the INV of the previous clock: q is loaded with q_n = val ^ INV, so a bus write to INV shows on q one clock later (Impl spec §4.13). Checked after the first SOFT_RESET (q held at 0 before it, D-SC-21). The output model takes NPART in index order k = 0..5 (Impl spec §4.13): output k XOR 1 counts with its final value if k XOR 1 &lt; k, else with its value before NPART, so a pair with both outputs on NPART (D-SC-20) has logical values 1 (even output) and 0 (odd output). 3908 itself excludes that case.</td>
 </tr>
 <tr>
 <td>3910</td><td>Assert: CTRL.SOFT_RESET sets every output to its initial source (IDLE, SA, AUX or Z with value IDLE) from W+1, q_o and qoe_o accordingly.</td><td>Output model</td><td>SC-OUT-06, SC-WIN-03, Impl spec §4.15, §6 T6</td><td></td><td></td>
@@ -360,18 +360,18 @@
 <td>3827</td><td>Assert: SA.LOAD arms SA and loads the FIFO A head if there is one; armed SA shifts on its event (the first event ignored with SKIP1); after N bits it reloads from FIFO A with STREAM, else it empties and disarms; SA.STOP empties and disarms.</td><td>SA model + FIFO A model</td><td>SC-SA-01, Architecture §4.5, §4.6 SA</td><td></td><td></td>
 </tr>
 <tr>
-<td>3828</td><td>Assert: while SA is empty its lanes show the underrun value: 0, 1, or the last lane group (hold); UDF = 3 shows 1.</td><td>SA model</td><td>SC-SA-02, Impl spec §8.1 P-5, Architecture §4.6 SA</td><td></td><td></td>
+<td>3828</td><td>Assert: while SA is empty its lanes show the underrun value: 0, 1, or the last lane group (hold); UDF = 3 shows 1.</td><td>SA model</td><td>SC-SA-02, Impl spec §8.1 P-5, Architecture §4.6 SA</td><td></td><td>Checked on q_o (output model) and on tap_o; tap_o after the first SOFT_RESET (taps held at 0 before it, D-SC-21).</td>
 </tr>
 <tr>
 <td rowspan="3">13</td><td rowspan="3"><code>qoe_o</code></td><td rowspan="3">Pin layer</td><td rowspan="3">Output</td><td rowspan="3">Subcore to Pin layer</td>
 <td rowspan="3">6 bits, flops: drive-enable registers of O0–O5. 0 after reset until the first SOFT_RESET.</td>
-<td>3303</td><td>Assert: qoe_o = 0 from reset until the clock after the first accepted CTRL.SOFT_RESET.</td><td>None</td><td>Impl spec §4.15, D-SC-15, VER-06</td><td></td><td></td>
+<td>3303</td><td>Assert: qoe_o = 0 from reset until the clock after the first accepted CTRL.SOFT_RESET.</td><td>None</td><td>Impl spec §4.13, §4.15, D-SC-15, D-SC-21, VER-06</td><td></td><td>Failed on RTL e811967 (KAN-35, same gap on qoe); RTL fixed in 1b2f419 (srst_seen, D-SC-21).</td>
 </tr>
 <tr>
-<td>3903</td><td>Assert: pin code drive enables: codes 1, 2, 4, 5 and 6 drive, code 3 releases, code 7 drives unless the initial source is Z.</td><td>Output model</td><td>Architecture §4.4, SC-OUT-01</td><td></td><td></td>
+<td>3903</td><td>Assert: pin code drive enables: codes 1, 2, 4, 5 and 6 drive, code 3 releases, code 7 drives unless the initial source is Z.</td><td>Output model</td><td>Architecture §4.4, SC-OUT-01, D-SC-21</td><td></td><td>The driving codes are checked after the first SOFT_RESET: before it qoe is held at 0 (Impl spec v1.1 §4.13, D-SC-21; covered by 3303). Code 5 is checked when the OUTk.OE_LANE bit is 0 in the clock of the code, code 7 unless INIT = SA with OE_LANE = 1 then (code 7 sets mode = INIT): in those cases qoe comes from SA lane LANE + 1, checked by 3909. The configuration of the code's clock counts, whatever the current mode: qoe is registered from it, and a bus write to OUTk in that clock shows one clock later.</td>
 </tr>
 <tr>
-<td>3909</td><td>Assert: an output in SA mode with OE_LANE takes its drive enable from SA lane LANE + 1 in every clock.</td><td>Output model + SA model</td><td>SC-OUT-01, Architecture §4.7</td><td></td><td></td>
+<td>3909</td><td>Assert: an output in SA mode with OE_LANE takes its drive enable from SA lane LANE + 1 in every clock.</td><td>Output model + SA model</td><td>SC-OUT-01, Architecture §4.7, Impl spec §4.8, §4.13</td><td></td><td>With LANE = 7 the drive enable is lane 8 (Impl spec §4.8, j = 0..8): 0 while SA is valid, UDF[0] in underrun unless UDF = hold (then 0). The SA model follows this; it read lane 8 as 0 always before.</td>
 </tr>
 <tr>
 <td rowspan="5">14</td><td rowspan="5"><code>tap_o</code></td><td rowspan="5">Pin layer</td><td rowspan="5">Output</td><td rowspan="5">Subcore to Pin layer</td>
@@ -382,13 +382,13 @@
 <td>3305</td><td>Assert: tap_o = 0 while rst_n = 0 and in the first clock after reset release.</td><td>None</td><td>Impl spec §4.15, §7</td><td></td><td></td>
 </tr>
 <tr>
-<td>3826</td><td>Assert: SA data integrity must be checked (with LSB first, lane j shows word bit j; with MSB first, lane j shows bit N − 1 − j; each shift moves LANES bits; a word shows bits N−1..0 only).</td><td>SA model + FIFO A model</td><td>SC-SA-02, Architecture §4.6 SA</td><td></td><td>Checked on tap_o (all 8 lanes) and q_o.</td>
+<td>3826</td><td>Assert: SA data integrity must be checked (with LSB first, lane j shows word bit j; with MSB first, lane j shows bit N − 1 − j; each shift moves LANES bits; a word shows bits N−1..0 only).</td><td>SA model + FIFO A model</td><td>SC-SA-02, Architecture §4.6 SA</td><td></td><td>Checked on tap_o (all 8 lanes) and q_o; tap_o after the first SOFT_RESET (taps held at 0 before it, D-SC-21).</td>
 </tr>
 <tr>
-<td>3911</td><td>Assert: (IS_MASTER = 1) tap_o[j] = SA lane j (j = 0–7), changing on the same edge as the outputs.</td><td>SA model</td><td>SC-SA-03, SC-OUT-05</td><td></td><td></td>
+<td>3911</td><td>Assert: (IS_MASTER = 1) tap_o[j] = SA lane j (j = 0–7), changing on the same edge as the outputs.</td><td>SA model</td><td>SC-SA-03, SC-OUT-05, Impl spec §4.8</td><td></td><td>The SA model gives lanes j ≥ LANES as 0, also for the hold underrun value (Impl spec §4.8).</td>
 </tr>
 <tr>
-<td>3913</td><td>Assert: (IS_MASTER = 1) CTRL.SOFT_RESET clears tap_o and tap_oe_o at the edge ending W.</td><td>None</td><td>Impl spec §4.15</td><td></td><td></td>
+<td>3913</td><td>Assert: (IS_MASTER = 1) CTRL.SOFT_RESET clears tap_o and sets tap_oe_o = (OUT5.INIT ≠ Z), the same value as qoe_o[5], at the edge ending W.</td><td>None</td><td>Impl spec v1.1 §4.15, D-SC-22</td><td></td><td>Changed for KAN-33 (option a): with v1.0 SOFT_RESET cleared tap_oe_o.</td>
 </tr>
 <tr>
 <td rowspan="3">15</td><td rowspan="3"><code>tap_oe_o</code></td><td rowspan="3">Pin layer</td><td rowspan="3">Output</td><td rowspan="3">Subcore to Pin layer</td>
@@ -399,7 +399,7 @@
 <td>3307</td><td>Assert: tap_oe_o = 0 while rst_n = 0 and in the first clock after reset release.</td><td>None</td><td>Impl spec §4.15, §7</td><td></td><td></td>
 </tr>
 <tr>
-<td>3912</td><td>Assert: (IS_MASTER = 1) tap_oe_o = qoe_o[5] in every clock (registered on the same edge).</td><td>None</td><td>SC-OUT-05, Impl spec §3</td><td></td><td></td>
+<td>3912</td><td>Assert: (IS_MASTER = 1) tap_oe_o = qoe_o[5] in every clock (registered on the same edge).</td><td>None</td><td>SC-OUT-05, Impl spec §3, §4.15, D-SC-22</td><td></td><td>Failed on RTL e811967 in the clock after SOFT_RESET (spec conflict, KAN-33); resolved by option (a): tap_oe follows qoe[5] in every clock, the SOFT_RESET clock included. RTL fixed in 1b2f419.</td>
 </tr>
 <tr>
 <td rowspan="2">16</td><td rowspan="2"><code>run_i</code></td><td rowspan="2">Sys_ctrl</td><td rowspan="2">Input</td><td rowspan="2">Sys_ctrl to Subcore</td>
@@ -582,8 +582,8 @@
 <td>3507</td><td>Assert: (IS_MASTER = 1) mheff_o = halted_o in every clock.</td><td>None</td><td>Impl spec §3 port table (halted_eff), D-SC-13</td><td></td><td></td>
 </tr>
 <tr>
-<td rowspan="3">31</td><td rowspan="3"><code>m_split_i</code></td><td rowspan="3">Subcore</td><td rowspan="3">Input</td><td rowspan="3">Subcore to Subcore</td>
-<td rowspan="3">2 bits. (IS_MASTER = 0) the master's SEQ_CFG.SPLIT. (IS_MASTER = 1) unused, tied 0.</td>
+<td rowspan="4">31</td><td rowspan="4"><code>m_split_i</code></td><td rowspan="4">Subcore</td><td rowspan="4">Input</td><td rowspan="4">Subcore to Subcore</td>
+<td rowspan="4">2 bits. (IS_MASTER = 0) the master's SEQ_CFG.SPLIT. (IS_MASTER = 1) unused, tied 0.</td>
 <td>3508</td><td>Assume: (IS_MASTER = 0) m_split_i = 0 while rst_n = 0 and in the first clock after reset release.</td><td>None</td><td>SC-CFG-01, Impl spec §4.15</td><td></td><td>Mirrors 3503 (IS_MASTER = 1). IS_MASTER = 1: unused input, no property.</td>
 </tr>
 <tr>
@@ -591,6 +591,9 @@
 </tr>
 <tr>
 <td>3510</td><td>Assume: (IS_MASTER = 0) m_split_i ≠ 3.</td><td>None</td><td>Architecture §4.11, SC-PRG-03</td><td></td><td>Mirrors 3111 (IS_MASTER = 1). SPLIT = 3 is not defined by any spec and is never used, so it is excluded in every task.</td>
+</tr>
+<tr>
+<td>3515</td><td>Assume: (IS_MASTER = 0) m_split_i changes only in a clock that follows a clock with req_i = 0 (this partner not accessed).</td><td>None</td><td>SC-PRG-03; sc_pair: m_split_i is the master's SEQ_CFG.SPLIT register, master and partner share addr_i / wdata_i, req_i is one-hot</td><td></td><td>Added for KAN-38. A change of m_split_i needs a SEQ_CFG write to the master in the clock before, so the bus is not on this partner then. Without it, a STEP armed in the partner and the start of 32/0 met in one clock, which the chip cannot do. Uses req_i (sysbus) and m_split_i (pair): coded in fv_subcore_e2e.sv. To be proved as an assert on sc_pair.</td>
 </tr>
 <tr>
 <td>32</td><td><code>m_state_i</code></td><td>Subcore</td><td>Input</td><td>Subcore to Subcore</td>

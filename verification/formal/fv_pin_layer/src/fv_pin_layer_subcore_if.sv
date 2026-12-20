@@ -39,15 +39,16 @@ module fv_pin_layer_subcore_if (
   // ---------------------------------------------------------------------------
 
   // sc_q_i = 0 while rst_n = 0 and in the first clock after reset release (Subcore
-  // spec §4.15, D-SC-15, Integration spec §4.3). Mirrors 3302 of fv_subcore, reduced:
-  // its end point (the first SOFT_RESET) is a sub-core bus write and is not visible here.
+  // spec §4.15, D-SC-15, D-SC-21, Integration spec §4.3). Mirrors 3302 of fv_subcore, reduced:
+  // the sub-core holds q at 0 until its first SOFT_RESET (srst_seen, Subcore spec v1.1),
+  // a sub-core bus write that is not visible here, so only the reset part is kept.
   asm_4401_sc_q_zero_in_reset: assume property(
     @(posedge clk)
       (!rst_n || !$past(rst_n)) -> (sc_q_i == 24'd0)
   );
 
   // sc_qoe_i = 0 while rst_n = 0 and in the first clock after reset release (Subcore
-  // spec §4.15, D-SC-15, Integration spec §4.3). Mirrors 3303 of fv_subcore, reduced as 4401.
+  // spec §4.15, D-SC-15, D-SC-21, Integration spec §4.3). Mirrors 3303 of fv_subcore, reduced as 4401.
   asm_4402_sc_qoe_zero_in_reset: assume property(
     @(posedge clk)
       (!rst_n || !$past(rst_n)) -> (sc_qoe_i == 24'd0)
@@ -59,7 +60,8 @@ module fv_pin_layer_subcore_if (
 
   // tap0_i = 0 while rst_n = 0 and in the first clock after reset release (Subcore spec
   // §4.15, §7). Mirrors 3305 of fv_subcore. 3304 (partner taps 0) is not mirrored: only
-  // master taps reach the pin layer (D-TOP-7).
+  // master taps reach the pin layer (D-TOP-7). Reduced as 4401: since Subcore spec v1.1 the
+  // taps stay 0 until the first SOFT_RESET (D-SC-21), which is not visible here.
   asm_4403_tap0_zero_in_reset: assume property(
     @(posedge clk)
       (!rst_n || !$past(rst_n)) -> (tap0_i == 8'd0)
@@ -67,17 +69,17 @@ module fv_pin_layer_subcore_if (
 
   // tap0_oe_i = 0 while rst_n = 0 and in the first clock after reset release (Subcore
   // spec §4.15, §7). Mirrors 3307 of fv_subcore. 3306 (partner) is not mirrored (D-TOP-7).
+  // Reduced as 4403 (tap_oe held at 0 until the first SOFT_RESET, D-SC-21).
   asm_4404_tap0_oe_zero_in_reset: assume property(
     @(posedge clk)
       (!rst_n || !$past(rst_n)) -> !tap0_oe_i
   );
 
   // tap0_oe_i = sc_qoe_i[5] (SC0 O5, bit 6*0 + 5) in every clock (registered on the same
-  // edge) (SC-OUT-05, Subcore spec §3). Mirrors 3912 of fv_subcore.
-  // Over-constraint: the Subcore spec does not guarantee it in the clock after a
-  // SOFT_RESET (§4.15 clears tap_oe, while qoe = 1 for an output whose INIT is not Z).
-  // No assert here depends on it (4702 uses tap0_oe_i itself); the sby task
-  // prove_no_oc runs without it.
+  // edge) (SC-OUT-05, Subcore spec §3, §4.15, D-SC-22). Mirrors 3912 of fv_subcore.
+  // Exact since Subcore spec v1.1 (KAN-33): SOFT_RESET sets tap_oe = qoe[5] = (OUT5.INIT
+  // != Z). With v1.0 it was an over-constraint in the clock after a SOFT_RESET; the sby
+  // task prove_no_oc showed that no assert depends on it (4702 uses tap0_oe_i itself).
   asm_4405_tap0_oe_is_qoe5: assume property(
     @(posedge clk)
       tap0_oe_i == sc_qoe_i[5]
@@ -103,8 +105,8 @@ module fv_pin_layer_subcore_if (
 
   // tap2_oe_i = sc_qoe_i[17] (SC2 O5, bit 6*2 + 5) in every clock (registered on the
   // same edge) (SC-OUT-05, Subcore spec §3). Mirrors 3912 of fv_subcore.
-  // Over-constraint: as 4405 (not guaranteed in the clock after a SOFT_RESET of SC2).
-  // No assert here depends on it; the sby task prove_no_oc runs without it.
+  // Exact since Subcore spec v1.1 (D-SC-22, KAN-33), as 4405; with v1.0 an over-constraint
+  // in the clock after a SOFT_RESET of SC2 (prove_no_oc: no assert depends on it).
   asm_4408_tap2_oe_is_qoe17: assume property(
     @(posedge clk)
       tap2_oe_i == sc_qoe_i[17]

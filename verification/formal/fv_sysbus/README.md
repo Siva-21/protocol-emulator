@@ -15,6 +15,7 @@ and read 0). Spec:
   yosys merges asserts with identical logic (2505, 2512 and 2513 are merged).
 - bmc (smtbmc bitwuzla, depth 40): no failing assert.
 - cover (smtbmc bitwuzla, depth 40): all 42 covers reached (steps 2 to 13).
+- No issues, no JIRAs. RTL unchanged since `e811967`; formal closed (2026-12-20).
 
 ## Layout
 

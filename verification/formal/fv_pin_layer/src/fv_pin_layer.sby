@@ -14,8 +14,9 @@
 # Tasks:
 #   prove        unbounded proof of all asserts (abc pdr, --keep-going: one trace per
 #                failing assert, engine_0/trace_<n>.vcd); stopped after 2 hours
-#   prove_no_oc  as prove, without the over-constraints 4405 / 4408 (tap_oe = qoe of
-#                O5): checks that no assert depends on them
+#   prove_no_oc  as prove, without 4405 / 4408 (tap_oe = qoe of O5): checks that no
+#                assert depends on them. They were over-constraints with Subcore spec
+#                v1.0 and are exact since v1.1 (D-SC-22, KAN-33); the task is kept
 #   bmc          bounded check, quick counterexamples near reset (smtbmc bitwuzla),
 #                20 clocks; stopped after 2 hours
 #   cover        reach every cover (engine_0/trace<n>.vcd), 20 clocks; stopped after
@@ -47,7 +48,7 @@ cover: smtbmc bitwuzla
 # RTL in pin_layer.f order, then the property files
 read_slang icg.v lword.v pin_layer_in.v pin_layer_pad.v pin_layer.v fv_pin_layer_sysbus_if.sv fv_pin_layer_host_link_if.sv fv_pin_layer_subcore_if.sv fv_pin_layer_sys_ctrl_if.sv fv_pin_layer_e2e.sv fv_pin_layer.sv --top pin_layer
 prep -top pin_layer
-# Over-constraints 4405 / 4408 removed (testplan: checked by a run without them)
+# 4405 / 4408 removed (over-constraints with Subcore spec v1.0, exact since v1.1)
 no_oc: chformal -assume -remove c:*asm_4405* c:*asm_4408*
 # Out-of-range part-selects ($shiftx: symbolic pad / input index, RTL) give free
 # values instead of x: abc pdr (prove) takes no x bits
