@@ -3,9 +3,9 @@
 
 1. Encodings: names and codes typed in from architecture 1.0 §4 and §6, not
    taken from the C source.
-2. The example programs, against hand-encoded words; the programs of architecture
-   §7 in tests/programs, against NAME.words (address, word; words not listed are 0),
-   written by a separate encoder made from the architecture text.
+2. The programs in examples: the UART ones against words encoded by hand, the others
+   (architecture §7) against tests/expected/NAME.words (address, word; words not listed
+   are 0), written by a separate encoder made from the architecture text.
 3. Whole chips: tests/chips, against the same programs assembled one at a time.
 4. Messages: each tests/errors/NAME.s (for one core) and tests/chip_errors/NAME.s (whole
    chip) must print exactly NAME.txt.
@@ -242,12 +242,16 @@ check("named pins", meta["pins"]["sc0"], {
     "E1": {"pin": "uio0", "name": "SDA"}})
 check("QEN", meta["config"]["sc0"]["EVU1.QEN"], 1)
 
-for source in sorted((HERE / "programs").glob("*.s")):
+for expected in sorted((HERE / "expected").glob("*.words")):
+    source = HERE.parent / "examples" / f"{expected.stem}.s"
     r = run("--core", "sc0", str(source), "-o", "-")
     check(f"{source.name} messages", r.stderr, b"")
     memory, _ = read_image(r.stdout)
-    words = [line.split() for line in source.with_suffix(".words").read_text().splitlines()]
+    words = [line.split() for line in expected.read_text().splitlines()]
     check(source.name, {a: w for a, w in memory.items() if w}, {int(a, 16): int(w, 16) for a, w in words})
+
+check("every example is tested", {f.stem for f in (HERE.parent / "examples").glob("*.s")},
+      {f.stem for f in (HERE / "expected").glob("*.words")} | {Path(name).stem for name in EXAMPLES})
 
 
 # ---- 3. Whole chips
@@ -292,7 +296,7 @@ r = run("mixed.s", "-o", "-", cwd=HERE / "chips")
 meta = read_image(r.stdout)[1]
 check("cores", meta["target"]["cores"], ["sc0", "sc1", "sc3"])
 check("files, each one once", [f["file"] for f in meta["sources"]],
-      ["mixed.s", "parts/uart_tx_body.s", "parts/wait.s", "../programs/spi_controller.s"])
+      ["mixed.s", "parts/uart_tx_body.s", "parts/wait.s", "../../examples/spi_controller.s"])
 check("pads of sc3 and sc1 and their lines", meta["lines"][-1][-2:], [[0, 3], [0, 7]])
 
 
@@ -322,7 +326,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
 # `.tap` exists on sc0 and sc2 only
 for sc in range(4):
-    r = run("--core", f"sc{sc}", str(HERE / "programs/parallel_8080.s"), "-o", "-")
+    r = run("--core", f"sc{sc}", str(HERE.parent / "examples/parallel_8080.s"), "-o", "-")
     check(f".tap on sc{sc} is refused", b"error[E0204]" in r.stderr, sc % 2 == 1)
 
 print("FAIL" if failures else "PASS")

@@ -48,3 +48,6 @@ verification/formal/fv_*/run/*
 
 # Verification reports
 verification/reports/
+
+# Reference models and documents kept locally, not part of the repository
+/downloads/

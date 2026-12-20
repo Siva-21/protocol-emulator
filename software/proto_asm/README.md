@@ -43,7 +43,8 @@ A chip file says which program runs on which sub-core. Two sub-cores driving one
 | `src/emit.c` | encoding, metadata and listing |
 | `src/diag.c` | error messages |
 | `src/image.c`, `src/crc32.c`, `src/dump.c` | the output file |
+| `examples/` | UART transmit and receive, and the other single-core programs of architecture §7 |
 | `tests/errors/` | one broken program per error code, with the exact message expected |
 | `tests/chip_errors/` | the same for whole-chip files |
 | `tests/chips/` | chip files, compared with the same programs assembled one at a time |
-| `tests/programs/` | the single-core programs of architecture §7, with the words expected for each |
+| `tests/expected/` | the words expected for the example programs |

@@ -9,4 +9,4 @@
 LAST : -> LAST
 
 .core sc0
-.include "../programs/spi_controller.s"
+.include "../../examples/spi_controller.s"
