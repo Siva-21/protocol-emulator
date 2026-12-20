@@ -148,7 +148,7 @@ give a byte-identical file.
 | Key | Content |
 |---|---|
 | `tool` | Name, version, and the git commit the tool was built from (compiled in, so it is the same on every run of one build). |
-| `sources` | Every source file read, includes too, with its size and CRC32. The path is as written on the command line or in the `.include`. |
+| `sources` | Every source file read, includes too, with its size and CRC32. Each file is listed once. The path is the one on the command line or, for an include, the folder of the including file plus the path in the `.include`. |
 | `target` | The cores in the Image, and the entry state of each sub-core. |
 | `lines` | Per section (same order as the table), per word: `[file, line]` of the source that produced it (`file` is an index into `sources`), or `null` for defaults. Kept here, not in the binary, because only debugging uses it. |
 | `symbols`, `pins`, `config`, `warnings` | As in the requirements R-META-1 to R-META-4; contents are defined by the assembler spec, not by this format. Config field names follow architecture §4.11 (`WORD.FIELD`). |

@@ -1,5 +1,6 @@
 #include "lex.h"
 
+#include <stdio.h>
 #include <string.h>
 
 static bool is_word(char c)
@@ -35,6 +36,10 @@ void lex_next(Lexer *lx)
         } else if (text[end] && strchr(":?|,=^", text[end])) {
             tok.kind = TOK_PUNCT;
             tok.punct = text[end++];
+        } else if (text[end] == '"') {
+            const char *close = memchr(text + end + 1, '"', len - end - 1);
+            tok.kind = close ? TOK_STRING : TOK_BAD;
+            end = close ? (size_t)(close + 1 - text) : len;
         } else {
             tok.kind = TOK_BAD;
             end++;
@@ -45,4 +50,15 @@ void lex_next(Lexer *lx)
     tok.at = (Span){ lx->src, lx->line, lx->col, end - lx->col };
     lx->col = end;
     lx->tok = tok;
+}
+
+const char *token_text(const Token *tok)
+{
+    static char text[48];
+
+    if (tok->kind == TOK_END)
+        return "the end of the line";
+    snprintf(text, sizeof text, "`%.*s`%s", tok->at.len > 40 ? 40 : (int)tok->at.len,
+             span_text(tok->at), tok->at.len > 40 ? "..." : "");
+    return text;
 }

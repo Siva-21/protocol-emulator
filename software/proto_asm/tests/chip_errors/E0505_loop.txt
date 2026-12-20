@@ -1,0 +1,18 @@
+error[E0505]: `parts/loop_a.s` includes itself
+  --> parts/loop_b.s:1:10
+   |
+ 1 | .include "../parts/loop_a.s"
+   |          ^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `parts/loop_b.s` is included from parts/loop_a.s:1, included from E0505_loop.s:2
+   = help: remove this `.include`
+
+error[E0505]: `E0505_loop.s` includes itself
+  --> E0505_loop.s:4:10
+   |
+ 4 | .include "E0505_loop.s"
+   |          ^^^^^^^^^^^^^^
+   |
+   = help: remove this `.include`
+
+`E0505_loop.s` was not assembled: 2 errors

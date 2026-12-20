@@ -1,0 +1,11 @@
+error[E0201]: pin `uo2` is driven by two sub-cores
+  --> parts/tx.s:1:13
+   |
+ 1 | .out O0 pin=uo2 mode=pp idle=1 init=SA
+   |             ^^^ `sc1` drives `uo2` here
+   |
+   = note: `sc0` already drives `uo2` (line 1 of parts/tx.s, included from E0201_same_file.s:2)
+   = note: for `sc1`, this file is included from E0201_same_file.s:5
+   = help: give each sub-core its own pin; free output pins: uo1, uo3, uo4, uo5, ...
+
+`E0201_same_file.s` was not assembled: 1 error

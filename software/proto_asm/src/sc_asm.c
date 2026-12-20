@@ -33,20 +33,10 @@ typedef struct {
         const char *pin;
     }          names[SC_OUTPUTS + SC_EVENTS];       // every `name=` so far
     int        name_count;
+    int        errors_before;                       // in other cores
 } Parser;
 
 // ---- Tokens
-
-static const char *describe(const Token *tok)
-{
-    static char text[48];
-
-    if (tok->kind == TOK_END)
-        return "the end of the line";
-    snprintf(text, sizeof text, "`%.*s`%s", tok->at.len > 40 ? 40 : (int)tok->at.len,
-             span_text(tok->at), tok->at.len > 40 ? "..." : "");
-    return text;
-}
 
 static bool is_punct(const Parser *p, char c)
 {
@@ -64,7 +54,7 @@ static bool accept_punct(Parser *p, char c)
 // Report "expected ..., found ..." at the current token. Always returns false.
 static bool unexpected(Parser *p, const char *expected)
 {
-    diag_error(p->d, "E0101", p->lx.tok.at, "expected %s, found %s", expected, describe(&p->lx.tok));
+    diag_error(p->d, "E0101", p->lx.tok.at, "expected %s, found %s", expected, token_text(&p->lx.tok));
     return false;
 }
 
@@ -343,16 +333,15 @@ static bool read_output(Parser *p, Span at, int *pad)
 }
 
 static void set_field(Parser *p, const char *object, const char *field, int word, uint16_t bits,
-                      const char *value, size_t line)
+                      const char *value, Span at)
 {
     ScProgram *prog = p->prog;
 
     prog->cfg[word] |= bits;
-    prog->cfg_line[word] = line;
+    prog->cfg_at[word] = at;
     prog->fields = xrealloc(prog->fields, (prog->field_count + 1) * sizeof *prog->fields);
     ScField *f = &prog->fields[prog->field_count++];
     f->word = word;
-    f->line = line;
     snprintf(f->name, sizeof f->name, "%s%s", object, field);
     snprintf(f->value, sizeof f->value, "%s", value);
 }
@@ -498,10 +487,10 @@ static bool read_params(Parser *p, const char *object, int base, const Param *pa
         }
         values[i] = (Value){ true, value, pads, at };
         if (param->enable_field)
-            set_field(p, object, param->enable_field, base + param->word, param->enable, "1", at.line);
+            set_field(p, object, param->enable_field, base + param->word, param->enable, "1", at);
         if (param->field)
             set_field(p, object, param->field, base + param->word,
-                      (uint16_t)(bits << param->shift | param->enable), text, at.line);
+                      (uint16_t)(bits << param->shift | param->enable), text, at);
     }
     return ok;
 }
@@ -524,7 +513,7 @@ static int read_object(Parser *p, const char *directive, const char *const *name
     }
     if (earlier[i].line) {
         diag_error(p->d, "E0113", at, "`%s %s` is given twice", directive, names[i]);
-        diag_note(p->d, "the first one is on line %zu", earlier[i].line);
+        diag_note(p->d, "the first one is on %s", span_place(earlier[i], at));
         diag_help(p->d, "put all its parameters on one line");
         return -1;
     }
@@ -550,7 +539,7 @@ static void add_name(Parser *p, Span at, const char *pin)
             continue;
         diag_error(p->d, "E0203", at, "the name `%.*s` is used for two pins", SPAN(at));
         diag_label(p->d, "names `%s` here", pin);
-        diag_note(p->d, "it already names `%s` (line %zu)", p->names[i].pin, other.line);
+        diag_note(p->d, "it already names `%s` (%s)", p->names[i].pin, span_place(other, at));
         diag_help(p->d, "give each pin its own name");
         return;
     }
@@ -558,18 +547,18 @@ static void add_name(Parser *p, Span at, const char *pin)
     p->names[p->name_count++].pin = pin;
 }
 
-// What already drives a pad, for messages, or NULL. Sets its line.
-static const char *pad_owner(const ScProgram *prog, int pad, size_t *line)
+// What already drives a pad, for messages, or NULL. Sets its place.
+static const char *pad_owner(const ScProgram *prog, int pad, Span *at)
 {
     static const char *const NAMES[] = { "O0", "O1", "O2", "O3", "O4", "O5" };
 
     for (int i = 0; i < SC_OUTPUTS; i++)
         if (prog->outputs[i].pad == pad) {
-            *line = prog->outputs[i].pad_at.line;
+            *at = prog->outputs[i].pad_at;
             return NAMES[i];
         }
     if (pad >= prog->tap_pad && pad < prog->tap_pad + prog->tap_count) {
-        *line = prog->tap_at.line;
+        *at = prog->tap_at;
         return ".tap";
     }
     return NULL;
@@ -578,14 +567,14 @@ static const char *pad_owner(const ScProgram *prog, int pad, size_t *line)
 // Report a pad that something else drives already.
 static bool pad_is_free(Parser *p, int pad, Span at, const char *driver)
 {
-    size_t line;
-    const char *owner = pad_owner(p->prog, pad, &line);
+    Span earlier;
+    const char *owner = pad_owner(p->prog, pad, &earlier);
 
     if (!owner)
         return true;
     diag_error(p->d, "E0201", at, "pin `%s` is driven by two outputs", SC_PADS[pad]);
     diag_label(p->d, "`%s` drives `%s` here", driver, SC_PADS[pad]);
-    diag_note(p->d, "`%s` already drives `%s` (line %zu)", owner, SC_PADS[pad], line);
+    diag_note(p->d, "`%s` already drives `%s` (%s)", owner, SC_PADS[pad], span_place(earlier, at));
     diag_help(p->d, "give each output its own pin: uo1 to uo7 or uio0 to uio7");
     return false;
 }
@@ -772,7 +761,7 @@ static void parse_disp(Parser *p)
     int width = v[DISP_WIDTH].value;
     p->disp_targets = 1 << width;
     set_field(p, "DISP_CFG", ".WIDTH3", CFG_DISP, (uint16_t)((width == 3) << 6), width == 3 ? "1" : "0",
-              v[DISP_WIDTH].at.line);
+              v[DISP_WIDTH].at);
     if (v[DISP_BASE].value + width > 16) {
         diag_error(p->d, "E0110", v[DISP_BASE].at, "`base` is out of range");
         diag_label(p->d, "must be 0 to %d with `width=%d`", 16 - width, width);
@@ -849,7 +838,7 @@ static void parse_sbit(Parser *p)
         return;
     }
     if (expect_end(p))
-        set_field(p, "SEQ_CFG", ".SBIT_SRC", CFG_SEQ, (uint16_t)(k << 13), NAMES[k], at.line);
+        set_field(p, "SEQ_CFG", ".SBIT_SRC", CFG_SEQ, (uint16_t)(k << 13), NAMES[k], at);
 }
 
 static void parse_entry(Parser *p)
@@ -861,7 +850,7 @@ static void parse_entry(Parser *p)
         return;
     if (prog->entry_label.line) {
         diag_error(p->d, "E0113", at, "`.entry` is given twice");
-        diag_note(p->d, "the first one is on line %zu", prog->entry_label.line);
+        diag_note(p->d, "the first one is on %s", span_place(prog->entry_label, at));
         return;
     }
     prog->entry_label = at;
@@ -873,7 +862,9 @@ static void parse_directive(Parser *p)
         ".out", ".evu", ".tmr", ".shf", ".pre", ".pat", ".entry",
         ".cnt", ".match", ".ext", ".disp", ".tap", ".sbit",
         // known, but not in this version
-        ".split", ".base", ".core", ".include",
+        ".split", ".base",
+        // dealt with by the reader; here for "did you mean"
+        ".core", ".include",
     };
     static void (*const PARSE[])(Parser *) = {
         parse_out, parse_evu, parse_tmr, parse_shf, parse_pre, parse_pat, parse_entry,
@@ -892,13 +883,13 @@ static void parse_directive(Parser *p)
     }
     if (i >= (int)COUNT(PARSE)) {
         diag_error(p->d, "E0112", at, "`%s` is not supported yet", NAMES[i]);
-        diag_note(p->d, "this version assembles one sub-core with its own 16 states");
+        diag_note(p->d, "this version gives every sub-core its own 16 states");
         return;
     }
     if (i >= FIRST_ONCE) {
         if (p->once_at[i].line) {
             diag_error(p->d, "E0113", at, "`%s` is given twice", NAMES[i]);
-            diag_note(p->d, "the first one is on line %zu", p->once_at[i].line);
+            diag_note(p->d, "the first one is on %s", span_place(p->once_at[i], at));
             diag_help(p->d, "put everything on one line");
             return;
         }
@@ -1037,7 +1028,7 @@ static void parse_state(Parser *p)
         if (prog->states[i].label.len == label.len &&
             memcmp(span_text(prog->states[i].label), span_text(label), label.len) == 0) {
             diag_error(p->d, "E0106", label, "label `%.*s` is used twice", SPAN(label));
-            diag_note(p->d, "it is first used on line %zu", prog->states[i].label.line);
+            diag_note(p->d, "it is first used on %s", span_place(prog->states[i].label, label));
             diag_help(p->d, "every state needs its own label");
             break;
         }
@@ -1184,7 +1175,7 @@ static void check_program(Parser *p)
     if (resolve(p, prog->entry_label, &prog->entry)) {
         char value[4];
         snprintf(value, sizeof value, "%u", prog->entry);
-        set_field(p, "SEQ_CFG", ".ENTRY", CFG_SEQ, prog->entry, value, prog->entry_label.line);
+        set_field(p, "SEQ_CFG", ".ENTRY", CFG_SEQ, prog->entry, value, prog->entry_label);
     }
 
     for (int k = 0; k < 2; k++) {
@@ -1194,7 +1185,7 @@ static void check_program(Parser *p)
             continue;
         snprintf(value, sizeof value, "%u", vector);
         set_field(p, k ? "PRE1" : "PRE0", ".VECTOR", CFG_PRE + k, (uint16_t)(vector << PRE_VECTOR_SHIFT),
-                  value, p->vec_label[k].line);
+                  value, p->vec_label[k]);
     }
     check_uses(p);
 
@@ -1204,9 +1195,8 @@ static void check_program(Parser *p)
                    "too many states: `sc%d` has %zu, but only %d fit", prog->sc, prog->state_count, SC_ROWS);
         diag_label(p->d, "this is the %dth state", SC_ROWS + 1);
         diag_help(p->d, "remove %zu state%s", extra, extra == 1 ? "" : "s");
-    } else if (prog->state_count == 0 && p->d->errors == 0) {
-        Span top = { prog->src, 1, 0, 0 };
-        diag_error(p->d, "E0302", top, "the program has no states");
+    } else if (prog->state_count == 0 && p->d->errors == p->errors_before) {
+        diag_error(p->d, "E0302", prog->at, "the program has no states");
         diag_help(p->d, "a state looks like `RUN : T1P ? NEXT : RUN | T1.GO`");
     }
 
@@ -1225,18 +1215,16 @@ static void check_program(Parser *p)
     }
 }
 
-void sc_assemble(ScProgram *prog, const Source *src, int sc, Diag *d)
+void sc_assemble(ScProgram *prog, const CoreSource *in, int sc, Diag *d)
 {
-    Parser p = { .prog = prog, .d = d, .sa_lanes = 1 };
+    Parser p = { .prog = prog, .d = d, .sa_lanes = 1, .errors_before = d->errors };
 
-    *prog = (ScProgram){ .src = src, .sc = sc };
+    *prog = (ScProgram){ .at = in->at, .sc = sc };
     for (int k = 0; k < SC_OUTPUTS; k++)
         prog->outputs[k].pad = -1;
 
-    for (size_t line = 1; line <= src->line_count; line++) {
-        lex_start(&p.lx, src, line);
-        if (p.lx.tok.kind == TOK_END)
-            continue;
+    for (size_t i = 0; i < in->count; i++) {
+        lex_start(&p.lx, in->lines[i].src, in->lines[i].line);
         if (p.lx.tok.kind == TOK_WORD && *span_text(p.lx.tok.at) == '.')
             parse_directive(&p);
         else

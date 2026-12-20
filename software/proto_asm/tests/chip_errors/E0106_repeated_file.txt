@@ -1,0 +1,57 @@
+error[E0106]: label `A` is used twice
+  --> parts/broken.s:2:1
+   |
+ 2 | A : SA.LAOD ? A : A
+   | ^
+   |
+   = note: it is first used on line 1
+   = note: for `sc0`, this file is included from E0106_repeated_file.s:2
+   = help: every state needs its own label
+
+error[E0104]: unknown condition `SA.LAOD`
+  --> parts/broken.s:2:5
+   |
+ 2 | A : SA.LAOD ? A : A
+   |     ^^^^^^^
+   |
+   = note: for `sc0`, this file is included from E0106_repeated_file.s:2
+   = help: use one of: E0, E1, E2, E3, T1P, T1C, T2P, T2C, SAD, SBD, CNT0, SBIT, MATCH, TXNE, TXTAG, EXT, ui0, ui1, ui2, ui3, ui4, ui5, ui6, ui7, uio0, uio1, uio2, uio3, uio4, uio5, uio6, uio7
+
+error[E0105]: there is no state called `B`
+  --> parts/broken.s:1:8
+   |
+ 1 | A : -> B
+   |        ^
+   |
+   = note: for `sc0`, this file is included from E0106_repeated_file.s:2
+   = help: add a line starting with `B :`
+
+error[E0106]: label `A` is used twice
+  --> parts/broken.s:2:1
+   |
+ 2 | A : SA.LAOD ? A : A
+   | ^
+   |
+   = note: it is first used on line 1
+   = note: for `sc1`, this file is included from E0106_repeated_file.s:4
+   = help: every state needs its own label
+
+error[E0104]: unknown condition `SA.LAOD`
+  --> parts/broken.s:2:5
+   |
+ 2 | A : SA.LAOD ? A : A
+   |     ^^^^^^^
+   |
+   = note: for `sc1`, this file is included from E0106_repeated_file.s:4
+   = help: use one of: E0, E1, E2, E3, T1P, T1C, T2P, T2C, SAD, SBD, CNT0, SBIT, MATCH, TXNE, TXTAG, EXT, ui0, ui1, ui2, ui3, ui4, ui5, ui6, ui7, uio0, uio1, uio2, uio3, uio4, uio5, uio6, uio7
+
+error[E0105]: there is no state called `B`
+  --> parts/broken.s:1:8
+   |
+ 1 | A : -> B
+   |        ^
+   |
+   = note: for `sc1`, this file is included from E0106_repeated_file.s:4
+   = help: add a line starting with `B :`
+
+`E0106_repeated_file.s` was not assembled: 6 errors

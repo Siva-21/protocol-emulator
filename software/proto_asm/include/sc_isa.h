@@ -6,6 +6,7 @@
 // Sub-core names and numbers, from architecture 1.0 §4 and §6. The position of
 // a name in a table is its code in the hardware.
 
+#define SC_COUNT     4
 #define SC_CFG_WORDS 34
 #define SC_ROWS      16
 #define SC_OUTPUTS   6

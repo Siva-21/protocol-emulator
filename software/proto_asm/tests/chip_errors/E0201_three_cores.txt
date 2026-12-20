@@ -1,0 +1,19 @@
+error[E0201]: pin `uo2` is driven by two sub-cores
+  --> E0201_three_cores.s:8:13
+   |
+ 8 | .out O1 pin=uo2
+   |             ^^^ `sc2` drives `uo2` here
+   |
+   = note: `sc0` already drives `uo2` (line 2)
+   = help: give each sub-core its own pin; free output pins: uo1, uo3, uo4, uo5, ...
+
+error[E0201]: pin `uo2` is driven by two sub-cores
+  --> E0201_three_cores.s:5:13
+   |
+ 5 | .out O4 pin=uo2 name=TX
+   |             ^^^ `sc3` drives `uo2` here
+   |
+   = note: `sc0` already drives `uo2` (line 2)
+   = help: give each sub-core its own pin; free output pins: uo1, uo3, uo4, uo5, ...
+
+`E0201_three_cores.s` was not assembled: 2 errors

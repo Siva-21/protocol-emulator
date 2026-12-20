@@ -1,0 +1,9 @@
+error[E0105]: there is no state called `B`
+  --> E0105_no_chip_checks.s:3:8
+   |
+ 3 | A : -> B
+   |        ^
+   |
+   = help: add a line starting with `B :`
+
+`E0105_no_chip_checks.s` was not assembled: 1 error

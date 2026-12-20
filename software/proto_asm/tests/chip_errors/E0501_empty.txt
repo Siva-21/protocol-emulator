@@ -1,0 +1,9 @@
+error[E0501]: the file has no `.core`
+  --> E0501_empty.s:1:1
+   |
+ 1 | ; nothing here
+   | ^
+   |
+   = help: start the program of each core with a line such as `.core sc0`
+
+`E0501_empty.s` was not assembled: 1 error

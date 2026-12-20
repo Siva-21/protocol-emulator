@@ -6,7 +6,9 @@
 2. The example programs, against hand-encoded words; the programs of architecture
    §7 in tests/programs, against NAME.words (address, word; words not listed are 0),
    written by a separate encoder made from the architecture text.
-3. Messages: each tests/errors/NAME.s must print exactly NAME.txt.
+3. Whole chips: tests/chips, against the same programs assembled one at a time.
+4. Messages: each tests/errors/NAME.s (for one core) and tests/chip_errors/NAME.s (whole
+   chip) must print exactly NAME.txt.
    --update rewrites the .txt files; read the diff before committing it.
 """
 import json
@@ -38,16 +40,21 @@ def read_image(data):
     """{address: word} and metadata, checking the layout on the way."""
     (magic, version, header_size, flags, sections, content, sc, split01, split23, words,
      meta_at, meta_len, crc) = struct.unpack("<4s4H4B4I", data[:32])
-    assert (magic, version, header_size, flags, content) == (b"KMSS", 1, 32, 1, 1)
+    assert (magic, version, header_size, flags) == (b"KMSS", 1, 32, 1)
+    assert content == 1 and sc < 4 or content == 2 and sc == 255
     assert zlib.crc32(data[:28] + bytes(4) + data[32:meta_at]) == crc
-    assert (split01, split23) == ((16, 0) if sc < 2 else (0, 16))
-    memory, at = {}, 32 + 8 * sections
+    memory, at, blocks = {}, 32 + 8 * sections, []
     for i in range(sections):
-        _, _, base, count, _ = struct.unpack("<BBHHH", data[32 + 8 * i:40 + 8 * i])
+        block, _, base, count, _ = struct.unpack("<BBHHH", data[32 + 8 * i:40 + 8 * i])
+        blocks.append(block)
         for k in range(count):
             assert base + k not in memory
             memory[base + k] = struct.unpack("<H", data[at:at + 2])[0]
             at += 2
+    assert blocks == sorted(blocks)         # sub-cores in order, pads last
+    assert split01 == (16 if {1, 2} & set(blocks) else 0)
+    assert split23 == (16 if {3, 4} & set(blocks) else 0)
+    assert content == 2 or set(blocks) - {5} == {sc + 1}
     assert at == meta_at and at + meta_len == len(data)
     return memory, json.loads(data[meta_at:])
 
@@ -243,12 +250,59 @@ for source in sorted((HERE / "programs").glob("*.s")):
     check(source.name, {a: w for a, w in memory.items() if w}, {int(a, 16): int(w, 16) for a, w in words})
 
 
-# ---- 3. Messages
+# ---- 3. Whole chips
+
+def flatten(core, text, folder):
+    """The lines of one core, includes pasted in: what --core should see."""
+    lines, current = [], None
+    for line in text.splitlines():
+        words = line.split(";")[0].split()
+        if words[:1] == [".core"]:
+            current = words[1]
+        elif words[:1] == [".include"]:
+            path = folder / words[1].strip('"')
+            lines += flatten(None, path.read_text(), path.parent) if current == core else []
+        elif current == core:
+            lines.append(line)
+    return lines
+
+
+for source in sorted((HERE / "chips").glob("*.s")):
+    r = run(str(source), "-o", "-")
+    check(f"{source.name} messages", r.stderr, b"")
+    memory, meta = read_image(r.stdout)
+    expected, cores = {}, meta["target"]["cores"]
+    for core in cores:
+        one, one_meta = assemble_all("\n".join(flatten(core, source.read_text(), source.parent)), int(core[2]))
+        check(f"{source.name}: {core} pads are free", set(one) & set(expected), set())
+        expected |= one
+        for key in ("symbols", "pins", "config"):
+            check(f"{source.name}: {core} {key}", meta[key][core], one_meta[key][core])
+        check(f"{source.name}: {core} entry", meta["target"]["entry"][core], one_meta["target"]["entry"][core])
+    check(source.name, memory, expected)
+
+    # Every word of a state must point at the line its label is on
+    files = [Path(f["file"]).read_text().splitlines() for f in meta["sources"]]
+    for core, lines in zip(cores, meta["lines"][1::2]):
+        for label, number in meta["symbols"][core].items():
+            for file, line in lines[2 * number:2 * number + 2]:
+                check(f"{source.name}: {core} {label}", files[file][line - 1].split()[0], label)
+
+r = run("mixed.s", "-o", "-", cwd=HERE / "chips")
+meta = read_image(r.stdout)[1]
+check("cores", meta["target"]["cores"], ["sc0", "sc1", "sc3"])
+check("files, each one once", [f["file"] for f in meta["sources"]],
+      ["mixed.s", "parts/uart_tx_body.s", "parts/wait.s", "../programs/spi_controller.s"])
+check("pads of sc3 and sc1 and their lines", meta["lines"][-1][-2:], [[0, 3], [0, 7]])
+
+
+# ---- 4. Messages
 
 with tempfile.TemporaryDirectory() as tmp:
-    for source in sorted((HERE / "errors").glob("*.s")):
+    for source in [*sorted((HERE / "errors").glob("*.s")), *sorted((HERE / "chip_errors").glob("*.s"))]:
         out = Path(tmp) / "out.pei"
-        r = run("--core", "sc0", source.name, "-o", str(out), cwd=source.parent)
+        core = [] if source.parent.name == "chip_errors" else ["--core", "sc0"]
+        r = run(*core, source.name, "-o", str(out), cwd=source.parent)
         warning_only = source.name.startswith("W")
         check(f"{source.name} exit code", r.returncode, 0 if warning_only else 1)
         check(f"{source.name} writes a file", out.exists(), warning_only)
@@ -256,7 +310,15 @@ with tempfile.TemporaryDirectory() as tmp:
         want = source.with_suffix(".txt")
         if "--update" in sys.argv:
             want.write_bytes(r.stderr)
-        check(f"{source.name} messages", r.stderr.decode(), want.read_text())
+        check(f"{source.name} messages", r.stderr.decode(), want.read_text() if want.exists() else None)
+
+# An included file is a source too: never overwrite it
+with tempfile.TemporaryDirectory() as tmp:
+    part, chip = Path(tmp) / "part.s", Path(tmp) / "chip.s"
+    part.write_text("A : -> A\n")
+    chip.write_text('.core sc0\n.include "part.s"\n')
+    check("output over an included file", run(str(chip), "-o", str(part)).returncode, 1)
+    check("the included file is unchanged", part.read_text(), "A : -> A\n")
 
 # `.tap` exists on sc0 and sc2 only
 for sc in range(4):

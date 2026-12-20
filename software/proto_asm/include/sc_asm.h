@@ -6,9 +6,10 @@
 
 #include "diag.h"
 #include "image.h"
+#include "reader.h"
 #include "sc_isa.h"
 
-// Sub-core assembler: one source file -> one program for one sub-core.
+// Sub-core assembler: the lines of one core -> one program for one sub-core.
 
 typedef struct {
     Span    label;
@@ -26,7 +27,6 @@ typedef struct {
     int    word;                        // CFG_* offset
     char   name[20];                    // e.g. T1_CTL.RLD
     char   value[48];
-    size_t line;
 } ScField;
 
 typedef struct {
@@ -38,12 +38,12 @@ typedef struct {
 } ScOutput;
 
 typedef struct {
-    const Source *src;
+    Span          at;                   // its `.core` line, or the top of the file
     int           sc;                   // target sub-core, 0-3
     ScState      *states;               // a state's number is its index
     size_t        state_count;
     uint16_t      cfg[SC_CFG_WORDS];
-    size_t        cfg_line[SC_CFG_WORDS];   // 0 if the source does not set the word
+    Span          cfg_at[SC_CFG_WORDS]; // line 0 if the source does not set the word
     ScField      *fields;
     size_t        field_count;
     ScOutput      outputs[SC_OUTPUTS];
@@ -56,12 +56,14 @@ typedef struct {
 
 // Read and check a program. Problems go to `d`; the program is only valid if
 // there are no errors. Free it in either case.
-void sc_assemble(ScProgram *prog, const Source *src, int sc, Diag *d);
+void sc_assemble(ScProgram *prog, const CoreSource *in, int sc, Diag *d);
 void sc_free(ScProgram *prog);
 
 uint32_t sc_encode_state(const ScState *s);
 
-void sc_write_image(const ScProgram *prog, const Diag *d, Image *img);
-void sc_write_listing(const ScProgram *prog, FILE *out);
+// What drives a pad: 0-5 an output, DRIVER_TAP + lane an SA lane through `.tap`, -1 nothing.
+enum { DRIVER_TAP = 8 };
+int sc_pad_driver(const ScProgram *prog, int pad);
+Span sc_pad_at(const ScProgram *prog, int pad);     // the pin in the source; the pad must be driven
 
 #endif

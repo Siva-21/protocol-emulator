@@ -1,0 +1,79 @@
+#include "chip.h"
+
+#include "util.h"
+
+// Output pins that nothing drives, for a help line.
+static void help_free_pins(const Chip *chip, Diag *d)
+{
+    enum { SHOWN = 4 };
+    StrBuf list = {0};
+    int found = 0;
+
+    for (int pad = 0; pad < PAD_COUNT; pad++) {
+        bool used = false;
+        for (int i = 0; i < chip->count; i++)
+            used |= sc_pad_driver(&chip->programs[i], pad) >= 0;
+        if (used || ++found > SHOWN)
+            continue;
+        str_add(&list, "%s%s", found > 1 ? ", " : "", SC_PADS[pad]);
+    }
+    if (found)
+        diag_help(d, "give each sub-core its own pin; free output pins: %s%s", list.text,
+                  found > SHOWN ? ", ..." : "");
+    else
+        diag_help(d, "give each sub-core its own pin");
+    str_free(&list);
+}
+
+static bool same_place(Span a, Span b)
+{
+    return a.src == b.src && a.line == b.line && a.col == b.col;
+}
+
+// Two sub-cores driving one pin. Two `.tap` ranges can share many pins: one error is enough.
+static void check_pins(const Chip *chip, Diag *d)
+{
+    Span last = {0}, last_earlier = {0};
+
+    for (int pad = 0; pad < PAD_COUNT; pad++) {
+        const ScProgram *owner = NULL;
+        for (int i = 0; i < chip->count; i++) {
+            const ScProgram *prog = &chip->programs[i];
+            if (sc_pad_driver(prog, pad) < 0)
+                continue;
+            if (!owner) {
+                owner = prog;
+                continue;
+            }
+            Span at = sc_pad_at(prog, pad), earlier = sc_pad_at(owner, pad);
+            if (same_place(at, last) && same_place(earlier, last_earlier))
+                continue;
+            last = at;
+            last_earlier = earlier;
+            diag_error(d, "E0201", at, "pin `%s` is driven by two sub-cores", SC_PADS[pad]);
+            diag_label(d, "`sc%d` drives `%s` here", prog->sc, SC_PADS[pad]);
+            diag_note(d, "`sc%d` already drives `%s` (%s)", owner->sc, SC_PADS[pad], span_place(earlier, at));
+            help_free_pins(chip, d);
+        }
+    }
+}
+
+void chip_assemble(Chip *chip, const Program *source, Diag *d)
+{
+    *chip = (Chip){ .source = source };
+    for (int sc = 0; sc < SC_COUNT; sc++) {
+        const CoreSource *core = &source->cores[CORE_SC0 + sc];
+        if (core->at.line && !core->incomplete)
+            sc_assemble(&chip->programs[chip->count++], core, sc, d);
+    }
+    // Only for cores that are correct: one mistake must not cause several messages
+    if (!d->errors)
+        check_pins(chip, d);
+}
+
+void chip_free(Chip *chip)
+{
+    for (int i = 0; i < chip->count; i++)
+        sc_free(&chip->programs[i]);
+    *chip = (Chip){0};
+}

@@ -4,14 +4,6 @@ error[E0112]: `.split` is not supported yet
  1 | .split 24
    | ^^^^^^
    |
-   = note: this version assembles one sub-core with its own 16 states
+   = note: this version gives every sub-core its own 16 states
 
-error[E0112]: `.include` is not supported yet
-  --> E0112_not_supported.s:2:1
-   |
- 2 | .include "x.s"
-   | ^^^^^^^^
-   |
-   = note: this version assembles one sub-core with its own 16 states
-
-`E0112_not_supported.s` was not assembled: 2 errors
+`E0112_not_supported.s` was not assembled: 1 error

@@ -73,6 +73,10 @@ proto-asm --dump chip.bin                    print an Image as text
 | Labels belong to their core: two cores may both have a label `IDLE`. |
 | `.core` is only allowed in the top file, so an included file cannot switch cores. |
 | An include path is relative to the file that contains the `.include`. |
+| `.core` cannot be used together with `--core`. |
+| A chip file starts with a `.core`: a line before the first one is an error. |
+| Each core is given once, with all its lines under one `.core`. |
+| An included file can include others, but never itself, directly or through another file. |
 
 ### 3.3 Sub-core labels in main-core code
 
@@ -220,7 +224,7 @@ error[E0201]: pin `uo2` is driven by two sub-cores
  1 | .out O0 pin=uo2 mode=pp idle=1 init=SA
    |             ^^^ `sc1` drives `uo2` here
    |
-   = note: `sc0` already drives `uo2` (uart_tx.s:1, included from chip.s:5)
+   = note: `sc0` already drives `uo2` (line 1 of uart_tx.s, included from chip.s:5)
    = note: for `sc1`, this file is included from chip.s:8
    = help: give each sub-core its own pin; free output pins: uo1, uo3, uo4, uo5, ...
 ```
@@ -243,7 +247,7 @@ error[E0103]: unknown micro-op `SA.LAOD`
 | A `help` line whenever the tool can suggest a fix. |
 | The include path is shown when a file is used more than once. |
 | Each error has a fixed code (`E0201`). Tests check the code, so wording can improve without breaking them. |
-| One run reports every independent error it finds, not only the first. Chip-wide checks run only once every core assembles cleanly, so one mistake does not cause a list of false ones. |
+| One run reports every independent error it finds, not only the first. Chip-wide checks run only once every core assembles cleanly, so one mistake does not cause a list of false ones. For the same reason a core with a missing include is not checked further. |
 
 ## 6. Effect on the Image format
 
