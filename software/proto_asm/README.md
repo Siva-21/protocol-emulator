@@ -22,7 +22,7 @@ make test                                               needs Python 3, standard
 | Main core | all instructions of the Main Subsystem specification, Appendix A; `.equ`, `.word`, `.byte`, `LA`; values with `+`, `-`, `*`, characters, and `sc0.LABEL` for the state numbers of a sub-core in the same file |
 | Both | `.core`, `.include` |
 
-Anything not supported yet is reported as error `E0112`, never skipped.
+Every error code and its meaning: [assembler_design.md §5.1](../docs/assembler_design.md#51-codes).
 
 A chip file says which program runs on which core. Two sub-cores driving one pin is an error:
 
