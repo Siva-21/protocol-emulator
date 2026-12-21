@@ -391,6 +391,16 @@ for source in [*sorted((HERE / "chips").glob("*.s")), *CHIPS]:
             for file, line in meta["at"][at], meta["at"][at + 1]:
                 check(f"{source.name}: {core} {label}", files[file][line - 1].split()[0], label)
 
+# Sub-core labels in main-core code: state numbers, also past 15 and from 8 with `.base 8`
+with tempfile.NamedTemporaryFile("w", suffix=".s") as f:
+    f.write(".core main\nLI r1, sc0.S17\nLI r2, sc1.S2 * 2 + sc0.S0\n.word sc0.S23, sc1.S0\n"
+            f".core sc0\n.split 24\n{jumps(24)}.core sc1\n.base 8\n{jumps(3)}")
+    f.flush()
+    r = run(f.name, "-o", "-")
+check("sub-core labels messages", r.stderr, b"")
+memory, meta = read_image(r.stdout)
+check("sub-core labels", [memory[a] for a in range(4)], [0x8200 | 17, 0x8400 | 10 * 2, 23, 8])
+
 r = run("mixed.s", "-o", "-", cwd=HERE / "chips")
 meta = read_image(r.stdout)[1]
 check("cores", meta["target"]["cores"], ["sc0", "sc1", "sc3"])

@@ -5,6 +5,7 @@
 
 #include "diag.h"
 #include "reader.h"
+#include "sc_asm.h"
 
 // Main-core assembler: the lines of `main` -> the words of its SRAM
 // (assembler_design.md §3.7; encodings: Main Subsystem specification, Appendix A).
@@ -38,8 +39,16 @@ typedef struct {
     size_t    item_count;
 } McProgram;
 
+// The sub-cores of the same run, for `sc0.LABEL` (assembler_design.md §3.3)
+typedef struct {
+    const ScProgram *programs[SC_COUNT];    // NULL if not assembled
+    bool             in_source[SC_COUNT];
+    bool             broken[SC_COUNT];      // it has errors: say nothing about its labels
+    bool             whole_chip;
+} McSubCores;
+
 // Problems go to `d`; the program is only valid if there are no errors. Free it in either case.
-void mc_assemble(McProgram *prog, const CoreSource *in, Diag *d);
+void mc_assemble(McProgram *prog, const CoreSource *in, const McSubCores *subcores, Diag *d);
 void mc_free(McProgram *prog);
 
 #endif

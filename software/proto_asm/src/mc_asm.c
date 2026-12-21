@@ -59,6 +59,7 @@ static const char *const DIRECTIVES[] = { ".equ", ".word", ".byte" };
 
 typedef struct {
     McProgram *prog;
+    const McSubCores *subcores;
     Diag      *d;
     Lexer      lx;
     bool       second;          // the second pass: compute values and words
@@ -234,14 +235,69 @@ static bool read_char(Parser *p, Span at, int64_t *number)
     return false;
 }
 
+// `sc0.FERR`: the state number of label FERR on sc0 (assembler_design.md §3.3)
+static bool subcore_label(Parser *p, Span at, int64_t *number)
+{
+    const char *dot = memchr(span_text(at), '.', at.len);
+    Span core = { at.src, at.line, at.col, (size_t)(dot - span_text(at)) };
+    Span label = { at.src, at.line, core.col + core.len + 1, at.len - core.len - 1 };
+    int sc = 0;
+
+    while (sc < SC_COUNT && !span_is(core, CORE_NAMES[CORE_SC0 + sc]))
+        sc++;
+    if (sc == SC_COUNT || !is_name(label) || !label.len) {
+        diag_error(p->d, "E0109", at, "`%.*s` is not a name", SPAN(at));
+        if (span_is(core, "main") && is_name(label) && label.len)
+            diag_help(p->d, "the main core's own names are written without `main.`: `%.*s`", SPAN(label));
+        else
+            diag_help(p->d, "a sub-core label is written with its core, such as `sc0.FERR`");
+        return false;
+    }
+    const McSubCores *subs = p->subcores;
+    if (subs->broken[sc])
+        return false;                   // its own errors are reported
+    const ScProgram *prog = subs->programs[sc];
+    if (!subs->in_source[sc] || !prog) {
+        diag_error(p->d, "E0605", core, "`sc%d` is not in this run", sc);
+        diag_note(p->d, "`sc%d.%.*s` is the number of a state of `sc%d`; the assembler needs its program", sc,
+                  SPAN(label), sc);
+        if (subs->whole_chip)
+            diag_help(p->d, "add `.core sc%d` with its program to this file", sc);
+        else
+            diag_help(p->d, "assemble the whole chip: leave out `--core main` and put the cores in one file "
+                      "with `.core main` and `.core sc%d`", sc);
+        return false;
+    }
+
+    const char **names = xrealloc(NULL, (prog->state_count + 1) * sizeof *names);
+    bool found = false;
+    for (size_t i = 0; i < prog->state_count; i++) {
+        Span state = prog->states[i].label;
+        names[i] = strndup(span_text(state), state.len);
+        if (!found && state.len == label.len && memcmp(span_text(state), span_text(label), state.len) == 0) {
+            *number = prog->base + (int)i;
+            found = true;
+        }
+    }
+    if (!found) {
+        const char *best = closest_name(span_text(label), label.len, names, prog->state_count);
+        diag_error(p->d, "E0105", label, "`sc%d` has no state called `%.*s`", sc, SPAN(label));
+        if (best)
+            diag_help(p->d, "did you mean `sc%d.%s`?", sc, best);
+        else
+            diag_note(p->d, "the program of `sc%d` starts on %s", sc, span_place(prog->at, at));
+    }
+    for (size_t i = 0; i < prog->state_count; i++)
+        free((char *)names[i]);
+    free(names);
+    return found;
+}
+
 // The value of a name, in the second pass.
 static bool name_value(Parser *p, Span at, int64_t *number)
 {
-    if (memchr(span_text(at), '.', at.len)) {
-        diag_error(p->d, "E0112", at, "sub-core labels such as `%.*s` are not supported yet", SPAN(at));
-        diag_help(p->d, "write the state number for now");
-        return false;
-    }
+    if (memchr(span_text(at), '.', at.len))
+        return subcore_label(p, at, number);
     if (register_number(at) >= 0) {
         diag_error(p->d, "E0109", at, "`%.*s` is a register, but a value is needed here", SPAN(at));
         return false;
@@ -687,9 +743,9 @@ static void check_size(Parser *p)
     diag_note(p->d, "code, data and host buffers share the %d words of SRAM", MC_WORDS);
 }
 
-void mc_assemble(McProgram *prog, const CoreSource *in, Diag *d)
+void mc_assemble(McProgram *prog, const CoreSource *in, const McSubCores *subcores, Diag *d)
 {
-    Parser p = { .prog = prog, .d = d, .errors_before = d->errors };
+    Parser p = { .prog = prog, .subcores = subcores, .d = d, .errors_before = d->errors };
 
     *prog = (McProgram){ .at = in->at };
     for (p.second = false;; p.second = true) {

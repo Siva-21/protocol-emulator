@@ -19,9 +19,8 @@ make test                                               needs Python 3, standard
 |---|---|
 | Sub-core states | all conditions, pin actions and micro-ops |
 | Sub-core directives | `.out`, `.evu`, `.tmr`, `.cnt`, `.shf`, `.match`, `.pre`, `.ext`, `.disp`, `.pat`, `.tap`, `.sbit`, `.entry`, `.split`, `.base`; `.out` and `.evu` take an optional `name=` for the pin |
-| Main core | all instructions of the Main Subsystem specification, Appendix A; `.equ`, `.word`, `.byte`, `LA`; values with `+`, `-`, `*` and characters |
+| Main core | all instructions of the Main Subsystem specification, Appendix A; `.equ`, `.word`, `.byte`, `LA`; values with `+`, `-`, `*`, characters, and `sc0.LABEL` for the state numbers of a sub-core in the same file |
 | Both | `.core`, `.include` |
-| Not yet | `sc0.LABEL` in main-core code |
 
 Anything not supported yet is reported as error `E0112`, never skipped.
 

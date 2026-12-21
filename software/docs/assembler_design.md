@@ -83,6 +83,9 @@ proto-asm --dump chip.bin                    print an Image as text
 The main core may write `sc0.FERR` for the state number of label `FERR` on `sc0`. It
 needs this to recognise the error markers a sub-core sends. It only works
 when `sc0` is in the same run; with `--core main` alone it is an error that says so.
+States are numbered as in §3.6: with `.base 8` the first state is 8, with `.split` the states past 15
+keep their numbers (16-31). It is a value like any other: `LI r1, sc0.FERR`, `.word sc0.IDLE`. If the
+sub-core has errors itself, the main core says nothing more about its labels.
 
 ### 3.4 The same program on two sub-cores
 
@@ -188,7 +191,7 @@ are written as in Appendix A and the reference assembler, e.g. `SHI r6, r4, SRL 
 | Instruction and register names may be written in either case (`ld R1, [r2]`), as the reference assembler accepts them. Labels and `.equ` names are case-sensitive. |
 | `[rs]` is `[rs+0]`. A character is one ASCII character, or one of `'\n' '\r' '\t' '\0' '\\' '\''`. |
 
-Implemented in v0.5, except `sc0.FERR` (§3.3), which is error E0112 for now. The three main-core
+Implemented in v0.5, with `sc0.FERR` (§3.3). The three main-core
 programs of the reference models are in `examples/main/`; their words are the same as those of
 the reference assembler `mc11.py`.
 
@@ -270,6 +273,7 @@ From the verification requirements (R-CHK-1, R-CHK-2) and the sub-core specifica
 | Not a register where one is needed (`r8`, a label) | Error (E0602) |
 | Undefined or duplicate name; a label named like a register | Error (E0105, E0106, E0101) |
 | An `.equ` defined through itself | Error (E0604) |
+| `sc0.FERR` when `sc0` is not in the run, or has no state `FERR` | Error (E0605, E0105) |
 | A value that does not fit its field (`LI r1, 300`, `LD r1, [r2+64]`, `JMP 512`) | Error that names the range (E0110) |
 | A branch target more than 32 words back or 31 forward | Error, with how to rewrite it (E0603) |
 | More than 512 words | Error at the first line that does not fit (E0305) |
