@@ -80,11 +80,6 @@ static void read_core(Reader *r, Lexer *lx)
         unexpected(r, &lx->tok, "the end of the line", ".core sc0");
         return;
     }
-    if (core == CORE_MAIN) {
-        diag_error(r->d, "E0112", name.at, "the main core is not supported yet");
-        diag_note(r->d, "this version assembles the sub-cores sc0 to sc3");
-        return;
-    }
     if (prog->cores[core].at.line) {
         diag_error(r->d, "E0113", name.at, "`.core %s` is given twice", CORE_NAMES[core]);
         diag_note(r->d, "the first one is on %s", span_place(prog->cores[core].at, name.at));

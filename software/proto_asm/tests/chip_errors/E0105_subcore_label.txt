@@ -1,0 +1,34 @@
+error[E0105]: `sc0` has no state called `FER`
+  --> E0105_subcore_label.s:2:22
+   |
+ 2 |         LI   r1, sc0.FER
+   |                      ^^^
+   |
+   = help: did you mean `sc0.FERR`?
+
+error[E0605]: `sc1` is not in this run
+  --> E0105_subcore_label.s:3:18
+   |
+ 3 |         LI   r2, sc1.DONE
+   |                  ^^^
+   |
+   = note: `sc1.DONE` is the number of a state of `sc1`; the assembler needs its program
+   = help: add `.core sc1` with its program to this file
+
+error[E0109]: `sc4.FERR` is not a name
+  --> E0105_subcore_label.s:4:18
+   |
+ 4 |         LI   r3, sc4.FERR
+   |                  ^^^^^^^^
+   |
+   = help: a sub-core label is written with its core, such as `sc0.FERR`
+
+error[E0109]: `main.start` is not a name
+  --> E0105_subcore_label.s:5:18
+   |
+ 5 |         LI   r4, main.start
+   |                  ^^^^^^^^^^
+   |
+   = help: the main core's own names are written without `main.`: `start`
+
+`E0105_subcore_label.s` was not assembled: 4 errors

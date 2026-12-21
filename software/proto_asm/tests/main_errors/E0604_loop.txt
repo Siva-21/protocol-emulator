@@ -1,0 +1,15 @@
+error[E0604]: `A` is defined in terms of itself
+  --> E0604_loop.s:2:9
+   |
+ 2 | .equ B, A * 2
+   |         ^
+   |
+   = note: `.equ A` is on line 1
+
+error[E0604]: `C` is defined in terms of itself
+  --> E0604_loop.s:3:9
+   |
+ 3 | .equ C, C
+   |         ^
+
+`E0604_loop.s` was not assembled: 2 errors

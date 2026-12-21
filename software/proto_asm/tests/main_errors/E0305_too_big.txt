@@ -1,0 +1,9 @@
+error[E0305]: too large: the main-core program has 521 words, but only 512 fit
+   --> E0305_too_big.s:502:9
+    |
+502 | table:  .word 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    |         ^^^^^ this goes past address 511
+    |
+    = note: code, data and host buffers share the 512 words of SRAM
+
+`E0305_too_big.s` was not assembled: 1 error

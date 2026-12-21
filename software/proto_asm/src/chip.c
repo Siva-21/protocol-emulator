@@ -86,11 +86,25 @@ static void check_pairs(const Chip *chip, Diag *d)
 
 void chip_assemble(Chip *chip, const Program *source, Diag *d)
 {
+    McSubCores subcores = { .whole_chip = source->whole_chip };
+
     *chip = (Chip){ .source = source };
+    // Sub-cores first: the main core can use their labels
     for (int sc = 0; sc < SC_COUNT; sc++) {
         const CoreSource *core = &source->cores[CORE_SC0 + sc];
-        if (core->at.line && !core->incomplete)
-            sc_assemble(&chip->programs[chip->count++], core, sc, d);
+        int errors = d->errors;
+        subcores.in_source[sc] = core->at.line > 0;
+        subcores.broken[sc] = core->incomplete;
+        if (!core->at.line || core->incomplete)
+            continue;
+        subcores.programs[sc] = &chip->programs[chip->count];
+        sc_assemble(&chip->programs[chip->count++], core, sc, d);
+        subcores.broken[sc] = d->errors > errors;
+    }
+    const CoreSource *main_core = &source->cores[CORE_MAIN];
+    if (main_core->at.line && !main_core->incomplete) {
+        chip->has_main = true;
+        mc_assemble(&chip->main, main_core, &subcores, d);
     }
     // Only for cores that are correct: one mistake must not cause several messages
     if (!d->errors) {
@@ -103,5 +117,6 @@ void chip_free(Chip *chip)
 {
     for (int i = 0; i < chip->count; i++)
         sc_free(&chip->programs[i]);
+    mc_free(&chip->main);
     *chip = (Chip){0};
 }

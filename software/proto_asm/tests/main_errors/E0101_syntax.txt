@@ -1,0 +1,49 @@
+error[E0101]: expected `+` or `]`, found `-`
+  --> E0101_syntax.s:1:21
+   |
+ 1 |         LD   r1, [r2-1]
+   |                     ^
+
+error[E0101]: expected `,`, found the end of the line
+  --> E0101_syntax.s:2:20
+   |
+ 2 |         ADD  r1, r2
+   |                    ^
+
+error[E0101]: expected the end of the line, found `6`
+  --> E0101_syntax.s:3:20
+   |
+ 3 |         LI   r1, 5 6
+   |                    ^
+
+error[E0101]: `r3` is a register, not a valid label
+  --> E0101_syntax.s:4:1
+   |
+ 4 | r3:     NOP
+   | ^^
+   |
+   = help: choose another name
+
+error[E0101]: `2go` is not a valid label
+  --> E0101_syntax.s:5:1
+   |
+ 5 | 2go:    NOP
+   | ^^^
+   |
+   = help: a label starts with a letter or `_` and has only letters, digits and `_`
+
+error[E0101]: a `.equ` line cannot have a label
+  --> E0101_syntax.s:6:1
+   |
+ 6 | here:   .equ X, 1
+   | ^^^^
+   |
+   = help: put the label on the next line
+
+error[E0101]: expected a value, found `+`
+  --> E0101_syntax.s:7:22
+   |
+ 7 |         BEQ  r1, r2, +
+   |                      ^
+
+`E0101_syntax.s` was not assembled: 7 errors

@@ -143,13 +143,27 @@ static void write_config(StrBuf *json, const ScProgram *prog)
     }
 }
 
-// `,"key":{"sc0":{...},"sc1":{...}}`
-static void write_per_core(StrBuf *json, const Chip *chip, const char *key,
+// Labels and `.equ` names: one namespace, in source order
+static void write_main_symbols(StrBuf *json, const McProgram *prog)
+{
+    str_add(json, "\"main\":{");
+    for (size_t i = 0; i < prog->symbol_count; i++) {
+        str_add(json, "%s", i ? "," : "");
+        add_label(json, prog->symbols[i].name);
+        str_add(json, ":%d", (int)prog->symbols[i].number);
+    }
+    str_add(json, "}");
+}
+
+// `,"key":{"sc0":{...},"sc1":{...}}`, with "main" first if `main_too`
+static void write_per_core(StrBuf *json, const Chip *chip, const char *key, bool main_too,
                            void (*write)(StrBuf *, const ScProgram *))
 {
     str_add(json, ",\"%s\":{", key);
+    if (main_too && chip->has_main)
+        write_main_symbols(json, &chip->main);
     for (int i = 0; i < chip->count; i++) {
-        str_add(json, "%s\"sc%d\":{", i ? "," : "", chip->programs[i].sc);
+        str_add(json, "%s\"sc%d\":{", i || (main_too && chip->has_main) ? "," : "", chip->programs[i].sc);
         write(json, &chip->programs[i]);
         str_add(json, "}");
     }
@@ -172,17 +186,19 @@ static void write_metadata(const Chip *chip, const Diag *d, const char *lines, I
         str_add(&json, ",\"size\":%zu,\"crc32\":\"0x%08x\"}", file->len,
                 (unsigned)crc32_update(0, file->text, file->len));
     }
-    str_add(&json, "],\"target\":{\"cores\":[");
+    // The main core starts at address 0, a sub-core at its entry state
+    str_add(&json, "],\"target\":{\"cores\":[%s", chip->has_main ? "\"main\"" : "");
     for (int i = 0; i < chip->count; i++)
-        str_add(&json, "%s\"sc%d\"", i ? "," : "", chip->programs[i].sc);
-    str_add(&json, "],\"entry\":{");
+        str_add(&json, "%s\"sc%d\"", i || chip->has_main ? "," : "", chip->programs[i].sc);
+    str_add(&json, "],\"entry\":{%s", chip->has_main ? "\"main\":0" : "");
     for (int i = 0; i < chip->count; i++)
-        str_add(&json, "%s\"sc%d\":%u", i ? "," : "", chip->programs[i].sc, chip->programs[i].entry);
+        str_add(&json, "%s\"sc%d\":%u", i || chip->has_main ? "," : "", chip->programs[i].sc,
+                chip->programs[i].entry);
     str_add(&json, "}},\"lines\":[%s]", lines);
 
-    write_per_core(&json, chip, "symbols", write_symbols);
-    write_per_core(&json, chip, "pins", write_pins);
-    write_per_core(&json, chip, "config", write_config);
+    write_per_core(&json, chip, "symbols", true, write_symbols);
+    write_per_core(&json, chip, "pins", false, write_pins);
+    write_per_core(&json, chip, "config", false, write_config);
 
     str_add(&json, ",\"warnings\":[");
     for (size_t i = 0; i < d->warning_count; i++) {
@@ -218,6 +234,17 @@ static void add_rows(Image *img, const ScProgram *prog, int first, int end, StrB
     add_section(img, block, KIND_PROG, sc_state_address(prog, first), words, 2 * (end - first));
 }
 
+// The main core's SRAM, from address 0
+static void add_main(Image *img, const McProgram *prog, StrBuf *lines)
+{
+    str_add(lines, "[");
+    for (size_t i = 0; i < prog->item_count; i++)
+        for (int k = 0; k < prog->items[i].count; k++)
+            add_line(lines, i == 0 && k == 0, prog->items[i].at);
+    str_add(lines, "]");
+    add_section(img, BLOCK_MCU, KIND_SRAM, 0, prog->words, prog->size);
+}
+
 // Configuration and program of one sub-core
 static void add_sub_core(Image *img, const ScProgram *prog, StrBuf *lines)
 {
@@ -245,7 +272,9 @@ void chip_write_image(const Chip *chip, const Diag *d, Image *img)
     StrBuf lines = {0};
 
     *img = (Image){ .content = whole ? IMAGE_CHIP : IMAGE_ONE_CORE,
-                    .target_sc = whole ? IMAGE_NO_SC : (uint8_t)chip->programs[0].sc };
+                    .target_sc = whole || chip->has_main ? IMAGE_NO_SC : (uint8_t)chip->programs[0].sc };
+    if (chip->has_main)
+        add_main(img, &chip->main, &lines);
     for (int i = 0; i < chip->count; i++)
         add_sub_core(img, &chip->programs[i], &lines);
 
@@ -282,6 +311,54 @@ static const char *listing_place(const Chip *chip, Span at)
     return text.text;
 }
 
+// The source line of `at`, without its comment and trailing blanks
+static const char *code_of(Span at, int *len)
+{
+    size_t n;
+    const char *line = source_line(at.src, at.line, &n);
+    const char *comment = memchr(line, ';', n);
+
+    if (comment)
+        n = (size_t)(comment - line);
+    while (n && (line[n - 1] == ' ' || line[n - 1] == '\t'))
+        n--;
+    *len = (int)n;
+    return line;
+}
+
+static void list_main(const Chip *chip, const McProgram *prog, FILE *out)
+{
+    int width = 4;
+
+    for (size_t i = 0; i < prog->item_count; i++) {
+        int len = (int)strlen(listing_place(chip, prog->items[i].at));
+        width = len > width ? len : width;
+    }
+    fprintf(out, "\nmain words (%d of %d)\n", prog->size, MC_WORDS);
+    fprintf(out, "  address  word  %*s  source\n", width, "line");
+    for (size_t i = 0; i < prog->item_count; i++) {
+        const McItem *item = &prog->items[i];
+        int len;
+        const char *code = code_of(item->at, &len);
+        for (int k = 0; k < item->count; k++) {
+            int a = item->address + k;
+            if (k == 0)
+                fprintf(out, "  0x%03X    %04X  %*s  %.*s\n", a, prog->words[a], width,
+                        listing_place(chip, item->at), len, code);
+            else
+                fprintf(out, "  0x%03X    %04X\n", a, prog->words[a]);
+        }
+    }
+    if (!prog->symbol_count)
+        return;
+    fprintf(out, "\nmain names\n");
+    for (size_t i = 0; i < prog->symbol_count; i++) {
+        const McSymbol *s = &prog->symbols[i];
+        fprintf(out, "  %-6s %-16.*s %6d  0x%04X\n", s->label ? "label" : ".equ", SPAN(s->name), (int)s->number,
+                (unsigned)s->number & 0xFFFF);
+    }
+}
+
 static void list_sub_core(const Chip *chip, const ScProgram *prog, FILE *out)
 {
     int width = 5;
@@ -296,18 +373,13 @@ static void list_sub_core(const Chip *chip, const ScProgram *prog, FILE *out)
             "line");
     for (size_t i = 0; i < prog->state_count; i++) {
         const ScState *s = &prog->states[i];
-        size_t len;
-        const char *line = source_line(s->label.src, s->label.line, &len);
-        const char *comment = memchr(line, ';', len);
-        if (comment)
-            len = (size_t)(comment - line);
-        while (len && (line[len - 1] == ' ' || line[len - 1] == '\t'))
-            len--;
+        int len;
+        const char *line = code_of(s->label, &len);
         fprintf(out, "  %2d  0x%04X   %08X  %-5s %2u  %2u   %u   %u    %u    %-7s %-7s %*s  %.*s\n", prog->base + (int)i,
                 (unsigned)sc_state_address(prog, prog->base + (int)i), (unsigned)sc_encode_state(s),
                 s->t == s->f ? "-" : SC_CONDITIONS[s->cond], s->t, s->f, s->pe, s->osel, s->pop,
                 SC_MICRO_OPS[s->ops[0]], SC_MICRO_OPS[s->ops[1]], width, listing_place(chip, s->label),
-                (int)len, line);
+                len, line);
     }
 
     fprintf(out, "\nsc%d configuration (words not listed have their default)\n", prog->sc);
@@ -325,9 +397,13 @@ static void list_sub_core(const Chip *chip, const ScProgram *prog, FILE *out)
 void chip_write_listing(const Chip *chip, FILE *out)
 {
     fprintf(out, "proto-asm %s listing: %s\n", PROTO_ASM_VERSION, chip->source->files[0]->path);
+    if (chip->has_main)
+        list_main(chip, &chip->main, out);
     for (int i = 0; i < chip->count; i++)
         list_sub_core(chip, &chip->programs[i], out);
 
+    if (!chip->count)
+        return;
     fprintf(out, "\noutput pins\n");
     for (int pad = 0; pad < PAD_COUNT; pad++) {
         int k;

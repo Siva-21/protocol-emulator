@@ -17,13 +17,13 @@
 static void usage(FILE *out)
 {
     fputs("usage: proto-asm <chip.s> [-o <image>] [--lst <listing>]\n"
-          "       proto-asm --core <sc0|sc1|sc2|sc3> <source.s> [-o <image>] [--lst <listing>]\n"
+          "       proto-asm --core <main|sc0|sc1|sc2|sc3> <source.s> [-o <image>] [--lst <listing>]\n"
           "       proto-asm --dump <image>\n"
           "\n"
-          "  --core    assemble a program for this sub-core; without it, the source\n"
+          "  --core    assemble a program for this core; without it, the source\n"
           "            says what runs where with `.core` lines\n"
           "  -o        output file (default: the source name with " DEFAULT_EXTENSION "; - for standard output)\n"
-          "  --lst     also write a listing: every state and setting with its encoding\n"
+          "  --lst     also write a listing: every word with its source line\n"
           "  --dump    print an Image file as text\n"
           "  --version\n"
           "  --help\n", out);
@@ -178,13 +178,12 @@ int main(int argc, char **argv)
     }
     int number = -1;
     if (core) {
-        number = CORE_SC0;
+        number = CORE_MAIN;
         while (number < CORE_COUNT && strcmp(core, CORE_NAMES[number]) != 0)
             number++;
     }
     if (number == CORE_COUNT) {
-        fprintf(stderr, "error: `--core %s`: use sc0, sc1, sc2 or sc3%s\n", core,
-                strcmp(core, CORE_NAMES[CORE_MAIN]) == 0 ? " (the main core is not supported yet)" : "");
+        fprintf(stderr, "error: `--core %s`: use main, sc0, sc1, sc2 or sc3\n", core);
         return 2;
     }
 
