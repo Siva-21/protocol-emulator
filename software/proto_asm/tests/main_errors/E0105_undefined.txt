@@ -1,0 +1,17 @@
+error[E0105]: there is nothing called `lopp`
+  --> E0105_undefined.s:2:22
+   |
+ 2 |         BNE  r1, r0, lopp
+   |                      ^^^^
+   |
+   = help: did you mean `loop`?
+
+error[E0105]: there is nothing called `SIZE`
+  --> E0105_undefined.s:3:18
+   |
+ 3 |         LI   r2, SIZE
+   |                  ^^^^
+   |
+   = help: add a label `SIZE:` or a line `.equ SIZE, value`
+
+`E0105_undefined.s` was not assembled: 2 errors

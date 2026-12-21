@@ -1,0 +1,17 @@
+error[E0602]: expected a register, found `r8`
+  --> E0602_register.s:1:18
+   |
+ 1 |         ADD  r1, r8, r2
+   |                  ^^
+   |
+   = help: the registers are r0 to r7; r0 is always 0
+
+error[E0602]: expected a register, found `loop`
+  --> E0602_register.s:2:14
+   |
+ 2 |         JR   loop
+   |              ^^^^
+   |
+   = help: the registers are r0 to r7; r0 is always 0
+
+`E0602_register.s` was not assembled: 2 errors

@@ -1,0 +1,39 @@
+error[E0109]: `0xZZ` is not a number
+  --> E0109_values.s:1:18
+   |
+ 1 |         LI   r1, 0xZZ
+   |                  ^^^^
+   |
+   = help: write a decimal number such as 433, or a hexadecimal one such as 0x1B1
+
+error[E0109]: `12ab` is not a number
+  --> E0109_values.s:2:18
+   |
+ 2 |         LI   r1, 12ab
+   |                  ^^^^
+   |
+   = help: write a decimal number such as 433, or a hexadecimal one such as 0x1B1
+
+error[E0109]: `r2` is a register, but a value is needed here
+  --> E0109_values.s:3:18
+   |
+ 3 |         LI   r1, r2
+   |                  ^^
+
+error[E0109]: `'ab'` is not a character
+  --> E0109_values.s:4:18
+   |
+ 4 |         LI   r1, 'ab'
+   |                  ^^^^
+   |
+   = help: write one ASCII character such as 'A', or one of '\n' '\r' '\t' '\0' '\\' '\''
+
+error[E0109]: `'\q'` is not a character
+  --> E0109_values.s:5:18
+   |
+ 5 |         LI   r1, '\q'
+   |                  ^^^^
+   |
+   = help: write one ASCII character such as 'A', or one of '\n' '\r' '\t' '\0' '\\' '\''
+
+`E0109_values.s` was not assembled: 5 errors

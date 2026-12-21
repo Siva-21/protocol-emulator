@@ -1,0 +1,77 @@
+error[E0110]: the value does not fit in `LI`
+  --> E0110_out_of_range.s:2:18
+   |
+ 2 |         LI   r1, 300
+   |                  ^^^ this is 300; `LI` takes -256 to 255
+   |
+   = help: use `LA` to load any 16-bit value
+
+error[E0110]: the value does not fit in `LIH`
+  --> E0110_out_of_range.s:3:18
+   |
+ 3 |         LIH  r1, -1
+   |                  ^^ this is -1; `LIH` takes 0 to 255
+
+error[E0110]: the value does not fit in `ADDI`
+  --> E0110_out_of_range.s:4:22
+   |
+ 4 |         ADDI r1, r1, 32
+   |                      ^^ this is 32; `ADDI` takes -32 to 31
+
+error[E0110]: the value does not fit in `ANDI`
+  --> E0110_out_of_range.s:5:22
+   |
+ 5 |         ANDI r1, r1, -1
+   |                      ^^ this is -1; `ANDI` takes 0 to 63
+
+error[E0110]: the value does not fit in `SHI`
+  --> E0110_out_of_range.s:6:26
+   |
+ 6 |         SHI  r1, r1, SLL 16
+   |                          ^^ this is 16; `SHI` takes 0 to 15
+
+error[E0110]: the value does not fit in `LD`
+  --> E0110_out_of_range.s:7:22
+   |
+ 7 |         LD   r1, [r2+BUF]
+   |                      ^^^ this is 496; `LD` takes 0 to 63
+   |
+   = help: add the rest to the register first, e.g. with `ADDI`
+
+error[E0110]: the value does not fit in `JMP`
+  --> E0110_out_of_range.s:8:14
+   |
+ 8 |         JMP  512
+   |              ^^^ this is 512; `JMP` takes 0 to 511
+
+error[E0110]: the value does not fit in `LA`
+  --> E0110_out_of_range.s:9:18
+   |
+ 9 |         LA   r1, 0x10000
+   |                  ^^^^^^^ this is 65536; `LA` takes -32768 to 65535
+
+error[E0110]: the value does not fit in `.word`
+  --> E0110_out_of_range.s:10:7
+   |
+10 | .word 65536
+   |       ^^^^^ this is 65536; `.word` takes -32768 to 65535
+
+error[E0110]: the value does not fit in `.byte`
+  --> E0110_out_of_range.s:11:7
+   |
+11 | .byte 256
+   |       ^^^ this is 256; `.byte` takes -128 to 255
+
+error[E0110]: this value is too large
+  --> E0110_out_of_range.s:12:11
+   |
+12 | .equ BIG, 4096 * 4096 * 4096
+   |           ^^^^^^^^^^^^^^^^^^ values are 16 bits
+
+error[E0110]: `99999999999` is too large
+  --> E0110_out_of_range.s:13:12
+   |
+13 | .equ HUGE, 99999999999
+   |            ^^^^^^^^^^^ values are 16 bits
+
+`E0110_out_of_range.s` was not assembled: 12 errors

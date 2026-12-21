@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Tests for proto-asm: run.py <proto-asm> [--update]
 
-1. Encodings: names and codes typed in from architecture 1.0 §4 and §6, not
-   taken from the C source.
+1. Encodings: names and codes typed in from architecture 1.0 §4 and §6 and, for the
+   main core, from Appendix A of the Main Subsystem specification; not taken from the C source.
 2. The programs in examples: the UART ones against words encoded by hand, the others
    (architecture §7) against tests/expected/NAME.words (address, word; words not listed
-   are 0), written by reference.py with the architecture's reference assembler.
+   are 0), written by reference.py with the architecture's reference assembler. The main-core
+   ones (examples/main) against tests/expected/main/NAME.words, written with mc11.py.
 3. Whole chips: tests/chips and the examples with `.core`, against the same programs assembled one at a time.
-4. Messages: each tests/errors/NAME.s (for one core) and tests/chip_errors/NAME.s (whole
-   chip) must print exactly NAME.txt.
+4. Messages: each tests/errors/NAME.s (for sc0), tests/main_errors/NAME.s (for the main
+   core) and tests/chip_errors/NAME.s (whole chip) must print exactly NAME.txt.
    --update rewrites the .txt files; read the diff before committing it.
 """
 import json
@@ -41,7 +42,7 @@ def read_image(data):
     (magic, version, header_size, flags, sections, content, sc, split01, split23, words,
      meta_at, meta_len, crc) = struct.unpack("<4s4H4B4I", data[:32])
     assert (magic, version, header_size, flags) == (b"KMSS", 1, 32, 1)
-    assert content == 1 and sc < 4 or content == 2 and sc == 255
+    assert content == 1 and sc < 4 or content == 1 and sc == 255 or content == 2 and sc == 255
     assert zlib.crc32(data[:28] + bytes(4) + data[32:meta_at]) == crc
     memory, at, blocks, addresses = {}, 32 + 8 * sections, [], []
     for i in range(sections):
@@ -58,7 +59,10 @@ def read_image(data):
         if content == 2 or first == 1 + sc // 2 * 2:        # SEQ_CFG of the pair master agrees
             seq = memory.get(0x1028 + 0x80 * (first - 1))
             assert seq is None or split == {0: 16, 1: 24, 2: 32}[seq >> 5 & 3]
-    assert content == 2 or set(blocks) - {5} == {sc + 1} | ({sc + 2} if max(split01, split23) > 16 and sc % 2 == 0 else set())
+    if content == 1 and sc == 255:                          # the main core: its SRAM from address 0
+        assert blocks == [0] and addresses[0].start == 0
+    elif content == 1:
+        assert set(blocks) - {5} == {sc + 1} | ({sc + 2} if max(split01, split23) > 16 and sc % 2 == 0 else set())
     assert at == meta_at and at + meta_len == len(data)
     meta = json.loads(data[meta_at:])
     assert [len(lines) for lines in meta["lines"]] == [len(a) for a in addresses]
@@ -67,10 +71,11 @@ def read_image(data):
 
 
 def assemble_all(source, sc=0):
+    """`sc` is a sub-core number or "main"."""
     with tempfile.NamedTemporaryFile("w", suffix=".s") as f:
         f.write(source)
         f.flush()
-        r = run("--core", f"sc{sc}", f.name, "-o", "-")
+        r = run("--core", sc if sc == "main" else f"sc{sc}", f.name, "-o", "-")
     if r.returncode:
         print(r.stderr.decode())
         raise SystemExit(f"FAIL: did not assemble:\n{source}")
@@ -120,6 +125,44 @@ check("ALL=IDLE", state_word(assemble("A : -> A | ALL=IDLE\n")), 7 << 13 | 7 << 
 check("PE", state_word(assemble("A : -> A | [PE]\n")), 1 << 16)
 check("a full state", state_word(assemble("A : -> A\nB : uio7 ? B : A | CAP, O5=1, HALT, [PE]\n"), 1),
       31 << 27 | 1 << 22 | 0 << 17 | 1 << 16 | 5 << 13 | 2 << 10 | 30 << 5 | 28)
+
+# Main core: the examples of Appendix A, at address 1 (branches and jumps go to themselves)
+APPENDIX_A = {
+    "ADD r1, r2, r3": 0x0298, "ADDI r1, r2, -1": 0x12BF, "SHI r1, r2, SRA 4": 0x22A4,
+    "ANDI r1, r2, 63": 0x32BF, "LD r1, [r2+5]": 0x4285, "ST r1, [r2+5]": 0x5285,
+    "BEQ r1, r2, here": 0x62BF, "BNE r1, r2, here": 0x72BF, "LI r1, -256": 0x8300,
+    "LIH r1, 0x1C": 0x921C, "JMP here": 0xAFFF, "JAL here": 0xBFFF, "NOP": 0xC004, "HALT": 0xC002,
+    "IRQ": 0xC003, "WAIT r2, r1": 0xC441, "JR r3": 0xC0C0, "BLTU r1, r2, here": 0xD2BF,
+    "LDB r1, [r2+5]": 0xE285, "STB r1, [r2+5]": 0xF285,
+}
+
+
+def main_words(source):
+    memory = assemble(source, "main")
+    return [memory[a] for a in range(len(memory))]
+
+
+for text, word in APPENDIX_A.items():
+    check(f"main {text}", main_words(f"NOP\nhere: {text}\n")[1], word)
+for fn, name in enumerate("ADD SUB AND OR XOR SLL SRL SRA".split()):
+    check(f"main {name}", main_words(f"{name} r7, r6, r5\n")[0], 7 << 9 | 6 << 6 | 5 << 3 | fn)
+for t, name in enumerate("SLL SRL SRA".split()):
+    check(f"main SHI {name}", main_words(f"SHI r1, r2, {name} 15\n")[0], 0x2000 | 1 << 9 | 2 << 6 | t << 4 | 15)
+check("main LA", main_words("LA r3, 0x1C10\nLA r4, -2\n"), [0x8610, 0x961C, 0x88FE, 0x98FF])
+check("main [rs] is [rs+0], any case", main_words("ld R1, [r2]\nLd r1, [r2 + 0]\n"), [0x4280] * 2)
+check("main branch 31 forward", main_words("BEQ r0, r0, b\n" + "NOP\n" * 31 + "b: HALT\n")[0], 0x601F)
+check("main branch 32 back", main_words("a: NOP\n" + "NOP\n" * 30 + "BNE r0, r0, a\n")[31], 0x7020)
+check("main JMP back over the start", main_words("NOP\nNOP\nJMP 0\n")[2], 0xAFFD)
+check("main .word and .byte", main_words(".word 1, -1, 0xFFFF, 'A'\n.byte 1, 2, 3\n.byte -1\n"),
+      [1, 0xFFFF, 0xFFFF, 0x41, 0x0201, 0x0003, 0x00FF])
+check("main characters", main_words(".word '\\n', '\\0', '\\'', '\\\\', ' '\n"), [10, 0, 39, 92, 32])
+check("main values", main_words(".equ B, A * 2 + 1\n.equ A, end - start\nstart: .word B, -A, 2 - 3 * 4\nend:\n"),
+      [7, 0xFFFD, 0xFFF6])
+memory, meta = assemble_all(".equ BUF, 0xF0\nloop: LD r1, [r0+BUF - 0xC0]\nJMP loop\nmsg: .byte 1\n", "main")
+check("main symbols", meta["symbols"]["main"], {"BUF": 0xF0, "loop": 0, "msg": 2})
+check("main target", meta["target"], {"cores": ["main"], "entry": {"main": 0}})
+check("main lines", meta["lines"], [[[0, 2], [0, 3], [0, 4]]])
+
 
 # Words a program does not set: programming guide §8.3
 def defaults(lanes=1):
@@ -299,6 +342,13 @@ for expected in sorted((HERE / "expected").glob("*.words")):
 check("every example is tested", {f.stem for f in (HERE.parent / "examples").glob("*.s")},
       {f.stem for f in (HERE / "expected").glob("*.words")} | {f.stem for f in CHIPS})
 
+for source in sorted((HERE.parent / "examples" / "main").glob("*.s")):
+    r = run("--core", "main", str(source), "-o", "-")
+    check(f"main/{source.name} messages", r.stderr, b"")
+    memory, _ = read_image(r.stdout)
+    words = [line.split() for line in (HERE / "expected" / "main" / f"{source.stem}.words").read_text().splitlines()]
+    check(f"main/{source.name}", memory, {int(a, 16): int(w, 16) for a, w in words})
+
 
 # ---- 3. Whole chips
 
@@ -323,17 +373,19 @@ for source in [*sorted((HERE / "chips").glob("*.s")), *CHIPS]:
     memory, meta = read_image(r.stdout)
     expected, cores = {}, meta["target"]["cores"]
     for core in cores:
-        one, one_meta = assemble_all("\n".join(flatten(core, source.read_text(), source.parent)), int(core[2]))
+        one, one_meta = assemble_all("\n".join(flatten(core, source.read_text(), source.parent)),
+                                     "main" if core == "main" else int(core[2]))
         check(f"{source.name}: {core} pads are free", set(one) & set(expected), set())
         expected |= one
         for key in ("symbols", "pins", "config"):
-            check(f"{source.name}: {core} {key}", meta[key][core], one_meta[key][core])
+            if core in one_meta[key]:
+                check(f"{source.name}: {core} {key}", meta[key][core], one_meta[key][core])
         check(f"{source.name}: {core} entry", meta["target"]["entry"][core], one_meta["target"]["entry"][core])
     check(source.name, memory, expected)
 
     # Every word of a state must point at the line its label is on
     files = [Path(f["file"]).read_text().splitlines() for f in meta["sources"]]
-    for core in cores:
+    for core in set(cores) - {"main"}:
         for label, number in meta["symbols"][core].items():
             at = state_address(number, int(core[2]))
             for file, line in meta["at"][at], meta["at"][at + 1]:
@@ -350,9 +402,10 @@ check("pads of sc3 and sc1 and their lines", meta["lines"][-1][-2:], [[0, 3], [0
 # ---- 4. Messages
 
 with tempfile.TemporaryDirectory() as tmp:
-    for source in [*sorted((HERE / "errors").glob("*.s")), *sorted((HERE / "chip_errors").glob("*.s"))]:
+    for source in [*sorted((HERE / "errors").glob("*.s")), *sorted((HERE / "main_errors").glob("*.s")),
+                   *sorted((HERE / "chip_errors").glob("*.s"))]:
         out = Path(tmp) / "out.pei"
-        core = [] if source.parent.name == "chip_errors" else ["--core", "sc0"]
+        core = {"chip_errors": [], "main_errors": ["--core", "main"]}.get(source.parent.name, ["--core", "sc0"])
         r = run(*core, source.name, "-o", str(out), cwd=source.parent)
         warning_only = source.name.startswith("W")
         check(f"{source.name} exit code", r.returncode, 0 if warning_only else 1)

@@ -87,6 +87,11 @@ static void check_pairs(const Chip *chip, Diag *d)
 void chip_assemble(Chip *chip, const Program *source, Diag *d)
 {
     *chip = (Chip){ .source = source };
+    const CoreSource *main_core = &source->cores[CORE_MAIN];
+    if (main_core->at.line && !main_core->incomplete) {
+        chip->has_main = true;
+        mc_assemble(&chip->main, main_core, d);
+    }
     for (int sc = 0; sc < SC_COUNT; sc++) {
         const CoreSource *core = &source->cores[CORE_SC0 + sc];
         if (core->at.line && !core->incomplete)
@@ -103,5 +108,6 @@ void chip_free(Chip *chip)
 {
     for (int i = 0; i < chip->count; i++)
         sc_free(&chip->programs[i]);
+    mc_free(&chip->main);
     *chip = (Chip){0};
 }

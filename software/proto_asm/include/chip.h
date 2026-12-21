@@ -1,12 +1,15 @@
 #ifndef CHIP_H
 #define CHIP_H
 
+#include "mc_asm.h"
 #include "sc_asm.h"
 
 // All cores of one run, and the checks between them (assembler_design.md §4.1).
 
 typedef struct {
     const Program *source;
+    bool           has_main;
+    McProgram      main;
     ScProgram      programs[SC_COUNT];  // the sub-cores in the source, in order
     int            count;
 } Chip;

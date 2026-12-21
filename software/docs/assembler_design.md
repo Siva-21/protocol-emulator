@@ -134,7 +134,7 @@ includes as well.
 - Programmers use labels, not numbers. The numbers appear in the listing, and in the error
   markers a sub-core sends (§3.3).
 
-### 3.7 Main-core language (not implemented yet)
+### 3.7 Main-core language
 
 The instructions and their encoding are fixed by the chip: Appendix A of the Main Subsystem
 implementation specification. The architecture defines no directives, and its reference
@@ -185,6 +185,12 @@ are written as in Appendix A and the reference assembler, e.g. `SHI r6, r4, SRL 
 | `LI` only reaches -256 to 255. `LA rd, value` loads any 16-bit value; it always becomes two instructions, `LI` (low byte) and `LIH` (high byte). It is the only instruction that is not one word. |
 | A value or a jump that does not fit is an error, never cut off. `BEQ`, `BNE` and `BLTU` reach 32 words back and 31 forward from the next instruction. |
 | Register names for the chip's addresses (such as the CRC unit) come from an ordinary `.include` file of `.equ` lines, not from the assembler. |
+| Instruction and register names may be written in either case (`ld R1, [r2]`), as the reference assembler accepts them. Labels and `.equ` names are case-sensitive. |
+| `[rs]` is `[rs+0]`. A character is one ASCII character, or one of `'\n' '\r' '\t' '\0' '\\' '\''`. |
+
+Implemented in v0.5, except `sc0.FERR` (§3.3), which is error E0112 for now. The three main-core
+programs of the reference models are in `examples/main/`; their words are the same as those of
+the reference assembler `mc11.py`.
 
 ## 4. Checks
 
@@ -256,13 +262,28 @@ From the verification requirements (R-CHK-1, R-CHK-2) and the sub-core specifica
 | Shifter `n` not a multiple of `lanes`; SB `pin` plus `lanes` past the last input | Error |
 | Both outputs of a pair (O0/O1, O2/O3, O4/O5) on `aux=NPART` | Warning |
 
-### 4.5 What it cannot catch
+### 4.5 Inside the main core
+
+| Check | Result |
+|---|---|
+| Unknown instruction or directive | Error, with "did you mean" (E0601, E0102) |
+| Not a register where one is needed (`r8`, a label) | Error (E0602) |
+| Undefined or duplicate name; a label named like a register | Error (E0105, E0106, E0101) |
+| An `.equ` defined through itself | Error (E0604) |
+| A value that does not fit its field (`LI r1, 300`, `LD r1, [r2+64]`, `JMP 512`) | Error that names the range (E0110) |
+| A branch target more than 32 words back or 31 forward | Error, with how to rewrite it (E0603) |
+| More than 512 words | Error at the first line that does not fit (E0305) |
+
+Not checked: code that runs into data or into a host buffer, and a program that runs past its last
+instruction.
+
+### 4.6 What it cannot catch
 
 - The main core can change pins and reload sub-cores while running. The assembler does
   not follow what main-core code does at run time.
 - Timing mistakes and protocol mistakes: those are for the testbench.
 
-### 4.6 Additions to the architecture's syntax
+### 4.7 Additions to the architecture's syntax
 
 Architecture §6.7 leaves these open:
 
@@ -351,8 +372,6 @@ the verification owner should agree to these too.
 
 ## 9. Open points
 
-- Main-core directives: the owner agreed to `.equ`, `.word` and loading values; the rest of §3.7 is a
-  proposal.
 - Where the host buffers are in SRAM, and how the host and the main core tell each other that data
   is ready. It does not affect the assembler; main-core programs need it.
 - Input filters: the pin-layer specification says the assembler corrects timings for

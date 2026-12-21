@@ -33,13 +33,21 @@ void lex_next(Lexer *lx)
         } else if (text[end] == '-' && end + 1 < len && text[end + 1] == '>') {
             tok.kind = TOK_ARROW;
             end += 2;
-        } else if (text[end] && strchr(":?|,=^[]", text[end])) {
+        } else if (text[end] && strchr(":?|,=^[]+-*", text[end])) {
             tok.kind = TOK_PUNCT;
             tok.punct = text[end++];
         } else if (text[end] == '"') {
             const char *close = memchr(text + end + 1, '"', len - end - 1);
             tok.kind = close ? TOK_STRING : TOK_BAD;
             end = close ? (size_t)(close + 1 - text) : len;
+        } else if (text[end] == '\'') {
+            // Up to the closing quote; a backslash hides the next character. The
+            // assembler checks that there is one character or one escape.
+            size_t close = end + 1;
+            while (close < len && text[close] != '\'')
+                close += text[close] == '\\' && close + 1 < len ? 2 : 1;
+            tok.kind = close < len ? TOK_CHAR : TOK_BAD;
+            end = close < len ? close + 1 : len;
         } else {
             tok.kind = TOK_BAD;
             end++;

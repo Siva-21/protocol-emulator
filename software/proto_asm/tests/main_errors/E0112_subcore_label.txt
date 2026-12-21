@@ -1,0 +1,9 @@
+error[E0112]: sub-core labels such as `sc0.FERR` are not supported yet
+  --> E0112_subcore_label.s:1:18
+   |
+ 1 |         LI   r1, sc0.FERR
+   |                  ^^^^^^^^
+   |
+   = help: write the state number for now
+
+`E0112_subcore_label.s` was not assembled: 1 error

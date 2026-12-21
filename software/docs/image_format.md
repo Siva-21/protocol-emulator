@@ -149,9 +149,9 @@ give a byte-identical file.
 |---|---|
 | `tool` | Name, version, and the git commit the tool was built from (compiled in, so it is the same on every run of one build). |
 | `sources` | Every source file read, includes too, with its size and CRC32. Each file is listed once. The path is the one on the command line or, for an include, the folder of the including file plus the path in the `.include`. |
-| `target` | The cores in the Image, and the entry state of each sub-core. |
+| `target` | The cores in the Image (`"main"` first if it is there), and where each starts: 0 for the main core (the chip always starts it at address 0), the entry state for a sub-core. |
 | `lines` | Per section (same order as the table), per word: `[file, line]` of the source that produced it (`file` is an index into `sources`), or `null` for defaults. Kept here, not in the binary, because only debugging uses it. |
-| `symbols`, `pins`, `config`, `warnings` | As in the requirements R-META-1 to R-META-4; contents are defined by the assembler spec, not by this format. Config field names follow architecture §4.11 (`WORD.FIELD`). |
+| `symbols`, `pins`, `config`, `warnings` | As in the requirements R-META-1 to R-META-4; contents are defined by the assembler spec, not by this format. Config field names follow architecture §4.11 (`WORD.FIELD`). For the main core, `symbols.main` has its labels (word addresses) and `.equ` names with their values, e.g. `{"BUF": 240, "loop": 11}`; it has no `pins` or `config`. |
 
 Values that look illustrative above (`"…"`, the CRC) are illustrative.
 

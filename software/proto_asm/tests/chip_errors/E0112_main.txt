@@ -1,9 +1,0 @@
-error[E0112]: the main core is not supported yet
-  --> E0112_main.s:1:7
-   |
- 1 | .core main
-   |       ^^^^
-   |
-   = note: this version assembles the sub-cores sc0 to sc3
-
-`E0112_main.s` was not assembled: 1 error

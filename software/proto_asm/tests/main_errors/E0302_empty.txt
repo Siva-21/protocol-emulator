@@ -1,0 +1,9 @@
+error[E0302]: the main-core program has no instructions
+  --> E0302_empty.s:1:1
+   |
+ 1 | .equ BUF, 0xF0
+   | ^
+   |
+   = help: an instruction looks like `LI r1, 5`
+
+`E0302_empty.s` was not assembled: 1 error
