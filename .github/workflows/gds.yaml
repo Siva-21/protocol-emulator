@@ -96,6 +96,31 @@ jobs:
             cat magic_split.log; echo "</pre></details>"; } >> $GITHUB_STEP_SUMMARY
           exit $rc
 
+      # Timing detail from the final STA, so a timing failure can be diagnosed from the
+      # job log and summary alone (the GDS_logs artifact is not always reachable).
+      # Per corner: the STA summary, the 30 worst violators, and the worst setup path
+      # (nom_slow) and hold path (nom_fast) with their full clock and data paths.
+      - name: Timing report (final STA)
+        if: success() || failure()
+        shell: bash
+        run: |
+          D=$(ls -d runs/wokwi/*-openroad-stapostpnr 2>/dev/null | tail -1)
+          [ -n "$D" ] || { echo "no STAPostPNR directory"; exit 0; }
+          first_path() { awk '/^Startpoint:/{n++} n==1' "$1" | grep -vE "^\s+\S+ \(net\)$|^\s*$" | head -${2:-160}; }
+          {
+            echo "### $D/summary.rpt"; cat "$D/summary.rpt" 2>/dev/null
+            for c in "$D"/nom_*; do
+              echo; echo "### $(basename $c): violators (30 worst)"
+              head -30 "$c/violator_list.rpt" 2>/dev/null
+              grep -hE "max slew|max cap|violation count" "$c"/*.rpt 2>/dev/null | head -10
+            done
+            echo; echo "### worst setup path, nom_slow"; first_path "$D"/nom_slow*/max.rpt 260
+            echo; echo "### worst hold path, nom_fast"; first_path "$D"/nom_fast*/min.rpt 160
+          } > timing_report.log
+          cat timing_report.log
+          { echo "<details><summary><h1>Timing report (final STA)</h1></summary><pre>"
+            head -400 timing_report.log; echo "</pre></details>"; } >> $GITHUB_STEP_SUMMARY
+
   precheck:
     needs: gds
     runs-on: ubuntu-24.04

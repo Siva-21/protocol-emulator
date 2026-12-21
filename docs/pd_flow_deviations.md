@@ -31,6 +31,7 @@ SRAM FIFO test design (`CodeKboi/tt_um_sram`, branch `magic-sram-check`, commit
 |---|---|---|
 | `VERILOG_DEFINES` | `PE_USE_CELLS` | Clock gates and latch words map to `sg13cmos5l_lgcp_1` / `sg13cmos5l_dlhrq_1` as `icg.v` / `lword.v` intend; the generic latch + and2 gates gave 4–5 ns clock insertion delay and hold failures at all corners (run 49988739203) |
 | `RUN_POST_GRT_RESIZER_TIMING` | true | Setup repair after global routing; run 49988739203 had setup WS −1.23 ns at nom_slow on SRAM `A_DOUT` → main core |
+| `RUN_POST_GRT_DESIGN_REPAIR` | true | Max-slew / max-cap repair after global routing; run 50015187231 ended with slew and cap violations at all corners and setup at nom_slow 43.2 MHz after detailed routing, though post-GRT repair saw no setup violation |
 
 ## Sign-off checklist (per run)
 

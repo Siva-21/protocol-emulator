@@ -125,6 +125,12 @@
   "//": "(SRAM A_DOUT -> main core, PD plan S6) and nothing repaired it after routing.",
   "RUN_POST_GRT_RESIZER_TIMING": true,
 
+  "//": "Design repair (max slew / max cap) again after global routing. Run 50015187231",
+  "//": "ended with max-slew and max-cap violations at all three corners on the routed",
+  "//": "layout, and setup at nom_slow fell from 'no violations' (post-GRT estimate) to",
+  "//": "43.2 MHz after detailed routing: slow edges on long nets are the likely cause.",
+  "RUN_POST_GRT_DESIGN_REPAIR": true,
+
   "//": "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",
   "//": "!!! DO NOT CHANGE ANYTHING BELOW THIS POINT !!!",
   "//": "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",
