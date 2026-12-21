@@ -1,0 +1,85 @@
+Elapsed clock time [H:MM:SS (secs)]: 1:15:01 (4501)
+Elapsed process time [H:MM:SS (secs)]: 0:00:06 (6)
+engine_0 (smtbmc bitwuzla) did not return a status
+cover trace: engine_0/trace0.vcd
+cover trace: engine_0/trace0.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_sysbus_if.cov_3115_write at fv_subcore_sysbus_if.sv:69.3-72.5 step 4
+cover trace: engine_0/trace1.vcd
+cover trace: engine_0/trace1.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_pin_layer_if.cov_3301_pin_change at fv_subcore_pin_layer_if.sv:86.3-89.5 step 4
+cover trace: engine_0/trace10.vcd
+cover trace: engine_0/trace10.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_e2e.cov_3610_lent_write_blocked at fv_subcore_e2e.sv:2897.3-2900.5 step 6
+cover trace: engine_0/trace11.vcd
+cover trace: engine_0/trace11.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_e2e.cov_3302_output_driven_after_soft_reset at fv_subcore_e2e.sv:2738.3-2741.5 step 6
+cover trace: engine_0/trace12.vcd
+cover trace: engine_0/trace12.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_e2e.cov_3115_back_to_back_reads at fv_subcore_e2e.sv:2576.3-2579.5 step 6
+cover trace: engine_0/trace13.vcd
+cover trace: engine_0/trace13.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_e2e.cov_3115_read_nonzero at fv_subcore_e2e.sv:2570.3-2573.5 step 6
+cover trace: engine_0/trace14.vcd
+cover trace: engine_0/trace14.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_e2e.cov_3615_err_set_and_clr at fv_subcore_e2e.sv:2878.3-2881.5 step 8
+cover trace: engine_0/trace15.vcd
+cover trace: engine_0/trace15.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_e2e.cov_3613_ntf_set_and_ack at fv_subcore_e2e.sv:2842.3-2845.5 step 8
+cover trace: engine_0/trace16.vcd
+cover trace: engine_0/trace16.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_e2e.cov_3606_dbg_evr_nonzero at fv_subcore_e2e.sv:2618.3-2621.5 step 8
+cover trace: engine_0/trace17.vcd
+cover trace: engine_0/trace17.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_e2e.cov_3603_mailbox_readback at fv_subcore_e2e.sv:2588.3-2591.5 step 8
+cover trace: engine_0/trace18.vcd
+cover trace: engine_0/trace18.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_subcore_if.cov_3401_own_sig_pulse at fv_subcore_subcore_if.sv:184.3-187.5 step 10
+cover trace: engine_0/trace19.vcd
+cover trace: engine_0/trace19.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_e2e.cov_3606_dbg_t1_nonzero at fv_subcore_e2e.sv:2606.3-2609.5 step 10
+cover trace: engine_0/trace2.vcd
+cover trace: engine_0/trace2.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_sysbus_if.cov_3115_read at fv_subcore_sysbus_if.sv:75.3-78.5 step 4
+cover trace: engine_0/trace20.vcd
+cover trace: engine_0/trace20.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_e2e.cov_3602_status_read_flags at fv_subcore_e2e.sv:2582.3-2585.5 step 12
+cover trace: engine_0/trace21.vcd
+cover trace: engine_0/trace21.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_e2e.cov_3606_dbg_sa_nonzero at fv_subcore_e2e.sv:2612.3-2615.5 step 12
+cover trace: engine_0/trace22.vcd
+cover trace: engine_0/trace22.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_e2e.cov_3605_fb_pop_data at fv_subcore_e2e.sv:2600.3-2603.5 step 12
+cover trace: engine_0/trace23.vcd
+cover trace: engine_0/trace23.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_e2e.cov_3102_same_sa_cfg_mid_word at fv_subcore_e2e.sv:2564.3-2567.5 step 14
+cover trace: engine_0/trace24.vcd
+cover trace: engine_0/trace24.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_e2e.cov_3604_levels_full at fv_subcore_e2e.sv:2594.3-2597.5 step 16
+cover trace: engine_0/trace25.vcd
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_sys_ctrl_if.cov_3204_first_tick16 at fv_subcore_sys_ctrl_if.sv:139.3-142.5 step 36
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_sys_ctrl_if.cov_3204_tick16_after_restart at fv_subcore_sys_ctrl_if.sv:145.3-148.5 step 36
+cover trace: engine_0/trace3.vcd
+cover trace: engine_0/trace3.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_e2e.cov_3609_cfg_write_applied at fv_subcore_e2e.sv:2630.3-2633.5 step 4
+cover trace: engine_0/trace4.vcd
+cover trace: engine_0/trace4.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_sys_ctrl_if.cov_3204_restart at fv_subcore_sys_ctrl_if.sv:163.3-166.5 step 6
+cover trace: engine_0/trace5.vcd
+cover trace: engine_0/trace5.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_sys_ctrl_if.cov_3201_run_strobe at fv_subcore_sys_ctrl_if.sv:169.3-172.5 step 6
+cover trace: engine_0/trace6.vcd
+cover trace: engine_0/trace6.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_sys_ctrl_if.cov_3201_halt_strobe at fv_subcore_sys_ctrl_if.sv:175.3-178.5 step 6
+cover trace: engine_0/trace7.vcd
+cover trace: engine_0/trace7.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_subcore_if.cov_3401_other_sig_pulse at fv_subcore_subcore_if.sv:190.3-193.5 step 6
+cover trace: engine_0/trace8.vcd
+cover trace: engine_0/trace8.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_e2e.cov_3608_cfg_write_while_running at fv_subcore_e2e.sv:2624.3-2627.5 step 6
+cover trace: engine_0/trace9.vcd
+cover trace: engine_0/trace9.yw
+  reached cover statement subcore.\u_fv_subcore.u_fv_subcore_subcore_if.cov_3509_m_split_change at fv_subcore_subcore_if.sv:208.3-211.5 step 6
+unreached cover statements:
+  subcore.\u_fv_subcore.u_fv_subcore_subcore_if.cov_3504_split_32 at fv_subcore_subcore_if.sv:202.3-205.5
+  subcore.\u_fv_subcore.u_fv_subcore_sys_ctrl_if.cov_3205_first_tick256 at fv_subcore_sys_ctrl_if.sv:151.3-154.5
+  subcore.\u_fv_subcore.u_fv_subcore_sys_ctrl_if.cov_3206_first_tick4096 at fv_subcore_sys_ctrl_if.sv:157.3-160.5

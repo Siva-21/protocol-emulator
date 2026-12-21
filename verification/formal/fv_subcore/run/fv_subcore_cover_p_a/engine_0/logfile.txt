@@ -1,0 +1,191 @@
+##   0:00:00  Solver: bitwuzla
+##   0:00:00  Checking cover reachability in step 0..
+##   0:00:01  Checking cover reachability in step 1..
+##   0:00:01  Checking cover reachability in step 2..
+##   0:00:02  Checking cover reachability in step 3..
+##   0:00:03  Checking cover reachability in step 4..
+##   0:00:03  Reached cover statement in step 4 at subcore: u_fv_subcore.u_fv_subcore_sysbus_if.cov_3115_write
+##   0:00:03  Writing trace to VCD file: engine_0/trace0.vcd
+##   0:00:07  Writing trace to Verilog testbench: engine_0/trace0_tb.v
+##   0:00:07  Writing trace to constraints file: engine_0/trace0.smtc
+##   0:00:07  Writing trace to Yosys witness file: engine_0/trace0.yw
+##   0:00:08  Checking cover reachability in step 4..
+##   0:00:08  Reached cover statement in step 4 at subcore: u_fv_subcore.u_fv_subcore_pin_layer_if.cov_3301_pin_change
+##   0:00:08  Writing trace to VCD file: engine_0/trace1.vcd
+##   0:00:12  Writing trace to Verilog testbench: engine_0/trace1_tb.v
+##   0:00:12  Writing trace to constraints file: engine_0/trace1.smtc
+##   0:00:12  Writing trace to Yosys witness file: engine_0/trace1.yw
+##   0:00:12  Checking cover reachability in step 4..
+##   0:00:13  Reached cover statement in step 4 at subcore: u_fv_subcore.u_fv_subcore_sysbus_if.cov_3115_read
+##   0:00:13  Writing trace to VCD file: engine_0/trace2.vcd
+##   0:00:16  Writing trace to Verilog testbench: engine_0/trace2_tb.v
+##   0:00:16  Writing trace to constraints file: engine_0/trace2.smtc
+##   0:00:16  Writing trace to Yosys witness file: engine_0/trace2.yw
+##   0:00:17  Checking cover reachability in step 4..
+##   0:00:17  Reached cover statement in step 4 at subcore: u_fv_subcore.u_fv_subcore_e2e.cov_3609_cfg_write_applied
+##   0:00:17  Writing trace to VCD file: engine_0/trace3.vcd
+##   0:00:21  Writing trace to Verilog testbench: engine_0/trace3_tb.v
+##   0:00:21  Writing trace to constraints file: engine_0/trace3.smtc
+##   0:00:21  Writing trace to Yosys witness file: engine_0/trace3.yw
+##   0:00:21  Checking cover reachability in step 4..
+##   0:00:22  Checking cover reachability in step 5..
+##   0:00:23  Checking cover reachability in step 6..
+##   0:00:23  Reached cover statement in step 6 at subcore: u_fv_subcore.u_fv_subcore_sys_ctrl_if.cov_3204_restart
+##   0:00:23  Writing trace to VCD file: engine_0/trace4.vcd
+##   0:00:32  Writing trace to Verilog testbench: engine_0/trace4_tb.v
+##   0:00:32  Writing trace to constraints file: engine_0/trace4.smtc
+##   0:00:32  Writing trace to Yosys witness file: engine_0/trace4.yw
+##   0:00:33  Checking cover reachability in step 6..
+##   0:00:33  Reached cover statement in step 6 at subcore: u_fv_subcore.u_fv_subcore_sys_ctrl_if.cov_3201_run_strobe
+##   0:00:33  Writing trace to VCD file: engine_0/trace5.vcd
+##   0:00:42  Writing trace to Verilog testbench: engine_0/trace5_tb.v
+##   0:00:42  Writing trace to constraints file: engine_0/trace5.smtc
+##   0:00:42  Writing trace to Yosys witness file: engine_0/trace5.yw
+##   0:00:42  Checking cover reachability in step 6..
+##   0:00:43  Reached cover statement in step 6 at subcore: u_fv_subcore.u_fv_subcore_sys_ctrl_if.cov_3201_halt_strobe
+##   0:00:43  Writing trace to VCD file: engine_0/trace6.vcd
+##   0:00:52  Writing trace to Verilog testbench: engine_0/trace6_tb.v
+##   0:00:52  Writing trace to constraints file: engine_0/trace6.smtc
+##   0:00:52  Writing trace to Yosys witness file: engine_0/trace6.yw
+##   0:00:52  Checking cover reachability in step 6..
+##   0:00:53  Reached cover statement in step 6 at subcore: u_fv_subcore.u_fv_subcore_subcore_if.cov_3401_other_sig_pulse
+##   0:00:53  Writing trace to VCD file: engine_0/trace7.vcd
+##   0:01:04  Writing trace to Verilog testbench: engine_0/trace7_tb.v
+##   0:01:04  Writing trace to constraints file: engine_0/trace7.smtc
+##   0:01:04  Writing trace to Yosys witness file: engine_0/trace7.yw
+##   0:01:05  Checking cover reachability in step 6..
+##   0:01:05  Reached cover statement in step 6 at subcore: u_fv_subcore.u_fv_subcore_e2e.cov_3608_cfg_write_while_running
+##   0:01:05  Writing trace to VCD file: engine_0/trace8.vcd
+##   0:01:15  Writing trace to Verilog testbench: engine_0/trace8_tb.v
+##   0:01:15  Writing trace to constraints file: engine_0/trace8.smtc
+##   0:01:15  Writing trace to Yosys witness file: engine_0/trace8.yw
+##   0:01:16  Checking cover reachability in step 6..
+##   0:01:16  Reached cover statement in step 6 at subcore: u_fv_subcore.u_fv_subcore_subcore_if.cov_3509_m_split_change
+##   0:01:16  Writing trace to VCD file: engine_0/trace9.vcd
+##   0:01:25  Writing trace to Verilog testbench: engine_0/trace9_tb.v
+##   0:01:25  Writing trace to constraints file: engine_0/trace9.smtc
+##   0:01:25  Writing trace to Yosys witness file: engine_0/trace9.yw
+##   0:01:26  Checking cover reachability in step 6..
+##   0:01:26  Reached cover statement in step 6 at subcore: u_fv_subcore.u_fv_subcore_e2e.cov_3610_lent_write_blocked
+##   0:01:26  Writing trace to VCD file: engine_0/trace10.vcd
+##   0:01:34  Writing trace to Verilog testbench: engine_0/trace10_tb.v
+##   0:01:34  Writing trace to constraints file: engine_0/trace10.smtc
+##   0:01:34  Writing trace to Yosys witness file: engine_0/trace10.yw
+##   0:01:35  Checking cover reachability in step 6..
+##   0:01:35  Reached cover statement in step 6 at subcore: u_fv_subcore.u_fv_subcore_e2e.cov_3302_output_driven_after_soft_reset
+##   0:01:35  Writing trace to VCD file: engine_0/trace11.vcd
+##   0:01:43  Writing trace to Verilog testbench: engine_0/trace11_tb.v
+##   0:01:44  Writing trace to constraints file: engine_0/trace11.smtc
+##   0:01:44  Writing trace to Yosys witness file: engine_0/trace11.yw
+##   0:01:44  Checking cover reachability in step 6..
+##   0:01:44  Reached cover statement in step 6 at subcore: u_fv_subcore.u_fv_subcore_e2e.cov_3115_back_to_back_reads
+##   0:01:44  Writing trace to VCD file: engine_0/trace12.vcd
+##   0:01:53  Writing trace to Verilog testbench: engine_0/trace12_tb.v
+##   0:01:53  Writing trace to constraints file: engine_0/trace12.smtc
+##   0:01:53  Writing trace to Yosys witness file: engine_0/trace12.yw
+##   0:01:53  Checking cover reachability in step 6..
+##   0:01:54  Reached cover statement in step 6 at subcore: u_fv_subcore.u_fv_subcore_e2e.cov_3115_read_nonzero
+##   0:01:54  Writing trace to VCD file: engine_0/trace13.vcd
+##   0:02:02  Writing trace to Verilog testbench: engine_0/trace13_tb.v
+##   0:02:02  Writing trace to constraints file: engine_0/trace13.smtc
+##   0:02:02  Writing trace to Yosys witness file: engine_0/trace13.yw
+##   0:02:02  Checking cover reachability in step 6..
+##   0:02:03  Checking cover reachability in step 7..
+##   0:02:04  Checking cover reachability in step 8..
+##   0:02:05  Reached cover statement in step 8 at subcore: u_fv_subcore.u_fv_subcore_e2e.cov_3615_err_set_and_clr
+##   0:02:05  Writing trace to VCD file: engine_0/trace14.vcd
+##   0:02:39  Writing trace to Verilog testbench: engine_0/trace14_tb.v
+##   0:02:39  Writing trace to constraints file: engine_0/trace14.smtc
+##   0:02:39  Writing trace to Yosys witness file: engine_0/trace14.yw
+##   0:02:40  Checking cover reachability in step 8..
+##   0:02:41  Reached cover statement in step 8 at subcore: u_fv_subcore.u_fv_subcore_e2e.cov_3613_ntf_set_and_ack
+##   0:02:41  Writing trace to VCD file: engine_0/trace15.vcd
+##   0:03:12  Writing trace to Verilog testbench: engine_0/trace15_tb.v
+##   0:03:12  Writing trace to constraints file: engine_0/trace15.smtc
+##   0:03:13  Writing trace to Yosys witness file: engine_0/trace15.yw
+##   0:03:13  Checking cover reachability in step 8..
+##   0:03:14  Reached cover statement in step 8 at subcore: u_fv_subcore.u_fv_subcore_e2e.cov_3606_dbg_evr_nonzero
+##   0:03:14  Writing trace to VCD file: engine_0/trace16.vcd
+##   0:03:49  Writing trace to Verilog testbench: engine_0/trace16_tb.v
+##   0:03:49  Writing trace to constraints file: engine_0/trace16.smtc
+##   0:03:49  Writing trace to Yosys witness file: engine_0/trace16.yw
+##   0:03:50  Checking cover reachability in step 8..
+##   0:03:51  Reached cover statement in step 8 at subcore: u_fv_subcore.u_fv_subcore_e2e.cov_3603_mailbox_readback
+##   0:03:51  Writing trace to VCD file: engine_0/trace17.vcd
+##   0:04:28  Writing trace to Verilog testbench: engine_0/trace17_tb.v
+##   0:04:28  Writing trace to constraints file: engine_0/trace17.smtc
+##   0:04:28  Writing trace to Yosys witness file: engine_0/trace17.yw
+##   0:04:29  Checking cover reachability in step 8..
+##   0:04:30  Checking cover reachability in step 9..
+##   0:04:33  Checking cover reachability in step 10..
+##   0:04:34  Reached cover statement in step 10 at subcore: u_fv_subcore.u_fv_subcore_subcore_if.cov_3401_own_sig_pulse
+##   0:04:34  Writing trace to VCD file: engine_0/trace18.vcd
+##   0:05:56  Writing trace to Verilog testbench: engine_0/trace18_tb.v
+##   0:05:56  Writing trace to constraints file: engine_0/trace18.smtc
+##   0:05:56  Writing trace to Yosys witness file: engine_0/trace18.yw
+##   0:05:56  Checking cover reachability in step 10..
+##   0:05:58  Reached cover statement in step 10 at subcore: u_fv_subcore.u_fv_subcore_e2e.cov_3606_dbg_t1_nonzero
+##   0:05:58  Writing trace to VCD file: engine_0/trace19.vcd
+##   0:07:11  Writing trace to Verilog testbench: engine_0/trace19_tb.v
+##   0:07:12  Writing trace to constraints file: engine_0/trace19.smtc
+##   0:07:12  Writing trace to Yosys witness file: engine_0/trace19.yw
+##   0:07:13  Checking cover reachability in step 10..
+##   0:07:14  Checking cover reachability in step 11..
+##   0:07:17  Checking cover reachability in step 12..
+##   0:07:19  Reached cover statement in step 12 at subcore: u_fv_subcore.u_fv_subcore_e2e.cov_3602_status_read_flags
+##   0:07:19  Writing trace to VCD file: engine_0/trace20.vcd
+##   0:09:54  Writing trace to Verilog testbench: engine_0/trace20_tb.v
+##   0:09:54  Writing trace to constraints file: engine_0/trace20.smtc
+##   0:09:54  Writing trace to Yosys witness file: engine_0/trace20.yw
+##   0:09:55  Checking cover reachability in step 12..
+##   0:09:56  Reached cover statement in step 12 at subcore: u_fv_subcore.u_fv_subcore_e2e.cov_3606_dbg_sa_nonzero
+##   0:09:56  Writing trace to VCD file: engine_0/trace21.vcd
+##   0:12:39  Writing trace to Verilog testbench: engine_0/trace21_tb.v
+##   0:12:39  Writing trace to constraints file: engine_0/trace21.smtc
+##   0:12:39  Writing trace to Yosys witness file: engine_0/trace21.yw
+##   0:12:40  Checking cover reachability in step 12..
+##   0:12:42  Reached cover statement in step 12 at subcore: u_fv_subcore.u_fv_subcore_e2e.cov_3605_fb_pop_data
+##   0:12:42  Writing trace to VCD file: engine_0/trace22.vcd
+##   0:15:10  Writing trace to Verilog testbench: engine_0/trace22_tb.v
+##   0:15:10  Writing trace to constraints file: engine_0/trace22.smtc
+##   0:15:10  Writing trace to Yosys witness file: engine_0/trace22.yw
+##   0:15:11  Checking cover reachability in step 12..
+##   0:15:13  Checking cover reachability in step 13..
+##   0:15:17  Checking cover reachability in step 14..
+##   0:15:19  Reached cover statement in step 14 at subcore: u_fv_subcore.u_fv_subcore_e2e.cov_3102_same_sa_cfg_mid_word
+##   0:15:19  Writing trace to VCD file: engine_0/trace23.vcd
+##   0:19:37  Writing trace to Verilog testbench: engine_0/trace23_tb.v
+##   0:19:37  Writing trace to constraints file: engine_0/trace23.smtc
+##   0:19:38  Writing trace to Yosys witness file: engine_0/trace23.yw
+##   0:19:38  Checking cover reachability in step 14..
+##   0:19:40  Checking cover reachability in step 15..
+##   0:19:42  Checking cover reachability in step 16..
+##   0:19:45  Reached cover statement in step 16 at subcore: u_fv_subcore.u_fv_subcore_e2e.cov_3604_levels_full
+##   0:19:45  Writing trace to VCD file: engine_0/trace24.vcd
+##   0:26:41  Writing trace to Verilog testbench: engine_0/trace24_tb.v
+##   0:26:41  Writing trace to constraints file: engine_0/trace24.smtc
+##   0:26:41  Writing trace to Yosys witness file: engine_0/trace24.yw
+##   0:26:42  Checking cover reachability in step 16..
+##   0:26:44  Checking cover reachability in step 17..
+##   0:26:49  Checking cover reachability in step 18..
+##   0:26:52  Checking cover reachability in step 19..
+##   0:26:54  Checking cover reachability in step 20..
+##   0:26:57  Checking cover reachability in step 21..
+##   0:27:00  Checking cover reachability in step 22..
+##   0:27:03  Checking cover reachability in step 23..
+##   0:27:06  Checking cover reachability in step 24..
+##   0:27:10  Checking cover reachability in step 25..
+##   0:27:13  Checking cover reachability in step 26..
+##   0:27:17  Checking cover reachability in step 27..
+##   0:27:21  Checking cover reachability in step 28..
+##   0:27:27  Checking cover reachability in step 29..
+##   0:27:31  Checking cover reachability in step 30..
+##   0:27:37  Checking cover reachability in step 31..
+##   0:27:42  Checking cover reachability in step 32..
+##   0:27:47  Checking cover reachability in step 33..
+##   0:27:52  Checking cover reachability in step 34..
+##   0:27:57  Checking cover reachability in step 35..
+##   0:28:02  Checking cover reachability in step 36..
+##   0:28:10  Reached cover statement in step 36 at subcore: u_fv_subcore.u_fv_subcore_sys_ctrl_if.cov_3204_first_tick16
+##   0:28:10  Reached cover statement in step 36 at subcore: u_fv_subcore.u_fv_subcore_sys_ctrl_if.cov_3204_tick16_after_restart
+##   0:28:10  Writing trace to VCD file: engine_0/trace25.vcd

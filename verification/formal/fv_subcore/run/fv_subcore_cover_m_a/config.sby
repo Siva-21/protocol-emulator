@@ -1,0 +1,94 @@
+# fv_subcore.sby: SymbiYosys job for subcore (src/sc_pair/subcore.v, files of sc_pair.f).
+# Testplan: ../testplan/subcore_fv_testplan.md
+#
+# Run from ../run/ (sby resolves [files] against the current directory):
+#   cd verification/formal/fv_subcore/run
+#   sby -f --prefix fv_subcore ../src/fv_subcore.sby [task ...]
+# Work folders: run/fv_subcore_<task>/ (git-ignored).
+#
+# Every task runs one configuration of subcore: *_m = pair master (IS_MASTER = 1,
+# SC0 / SC2), *_p = pair partner (IS_MASTER = 0, SC1 / SC3), FA_DEPTH = 4, NPAT = 5.
+# multiclock on: the configuration / program latches and the gated-clock FIFO
+# entries are modelled exactly (clk2fflogic); every solver step is half a clk
+# period, so a depth of 2*N steps covers N clocks.
+#
+# Tasks:
+#   prove_m, prove_p      unbounded proof of all asserts (abc pdr, --keep-going: one
+#                         trace per failing assert, engine_0/trace_<n>.vcd); stopped
+#                         after 4 hours
+#   bmc_m, bmc_p          bounded check, quick counterexamples near reset (smtbmc
+#                         bitwuzla), 40 clocks; stopped after 4 hours
+#   cover_m, cover_p      reach every cover (engine_0/trace<n>.vcd), 30 clocks;
+#                         stopped after 4 hours
+#
+# Split tasks (smaller model per run, to stay under the 2 GB memory cap; each
+# keeps every assumption, only the checked group differs):
+#   prove_<m|p>_a         asserts 31xx-36xx and 39xx   (bus, CTRL, q_o, pair, debug, pins)
+#   prove_<m|p>_b         asserts 37xx                 (sequencer, run control)
+#   prove_<m|p>_c         asserts 38xx                 (datapath)
+#   prove_p_a1/a2/a3      prove_p_a in three (31xx-35xx + 39xx / 360x / 361x-369x):
+#                         fewer CEX replays per run, the trace writer stays under 2 GB
+#                         abc pdr stops after 170 min (pdr -T 10200), sby after 185 min
+#   cover_<m|p>_a         covers 31xx-36xx, no asserts (checked by bmc / prove)
+#   cover_<m|p>_b         covers 37xx-39xx, no asserts; both stopped after 75 min
+
+[options]
+multiclock on
+# CEX traces by yosys sim from the witness, not by an SMT replay (the yices replay
+# of several CEXs went past 2 GB in prove_p_a and prove_p_b)
+mode cover
+depth 60
+timeout 4500
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+# Package, RTL in sc_pair.f order, then the property files
+read_slang fv_subcore_pkg.sv icg.v lword.v sc_cfg.v sc_bank.v sc_win.v sc_seq.v sc_evu.v sc_tmr.v sc_cnt.v sc_sa.v sc_sb.v sc_fifo_a.v sc_fifo_b.v sc_out.v subcore.v sc_pair.v fv_subcore_sysbus_if.sv fv_subcore_sys_ctrl_if.sv fv_subcore_pin_layer_if.sv fv_subcore_subcore_if.sv fv_subcore_e2e.sv fv_subcore.sv --top subcore -G IS_MASTER=1
+# Keep the waveform-name signals (fv_dbg_*) in the traces; no property uses them
+setattr -set keep 1 w:*fv_dbg_*
+prep -top subcore
+# Split tasks: keep only this group's asserts / covers (names carry the hierarchy)
+chformal -cover -remove c:*cov_* c:*cov_3[123456]* %d
+chformal -assert -remove c:*ast_*
+# The model arrays of fv_subcore_e2e.sv become flops (as memories, clk2fflogic gives
+# their write ports half-x init values), and out-of-range part-selects ($shiftx, RTL
+# and model) give free values instead of x: abc pdr (prove) takes no x bits
+memory_map
+techmap t:$shiftx
+setundef -anyseq
+# fv_gclk_* flops of fv_subcore.sv hold the previous solver step (3001, 3002, 3004):
+# make them global-clock flops (read_slang has no $global_clock). formalff marks clk
+# replaced_by_gclk, and sby's later formalff -assume would then hold clk constant
+# (against 3001): drop the mark
+formalff -clk2ff t:$dff n:*fv_gclk_* %i
+setattr -unset replaced_by_gclk w:*
+
+[files]
+# package
+../src/fv_subcore_pkg.sv
+# RTL from src/sc_pair/sc_pair.f, relative to run/
+../../../../src/common/icg.v
+../../../../src/common/lword.v
+../../../../src/sc_pair/sc_cfg.v
+../../../../src/sc_pair/sc_bank.v
+../../../../src/sc_pair/sc_win.v
+../../../../src/sc_pair/sc_seq.v
+../../../../src/sc_pair/sc_evu.v
+../../../../src/sc_pair/sc_tmr.v
+../../../../src/sc_pair/sc_cnt.v
+../../../../src/sc_pair/sc_sa.v
+../../../../src/sc_pair/sc_sb.v
+../../../../src/sc_pair/sc_fifo_a.v
+../../../../src/sc_pair/sc_fifo_b.v
+../../../../src/sc_pair/sc_out.v
+../../../../src/sc_pair/subcore.v
+../../../../src/sc_pair/sc_pair.v
+# property files
+../src/fv_subcore_sysbus_if.sv
+../src/fv_subcore_sys_ctrl_if.sv
+../src/fv_subcore_pin_layer_if.sv
+../src/fv_subcore_subcore_if.sv
+../src/fv_subcore_e2e.sv
+../src/fv_subcore.sv

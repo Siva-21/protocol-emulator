@@ -1,0 +1,9 @@
+Elapsed clock time [H:MM:SS (secs)]: 2:51:24 (10284)
+Elapsed process time [H:MM:SS (secs)]: 2:51:31 (10291)
+engine_0 (smtbmc bitwuzla) returned FAIL
+counterexample trace: engine_0/trace.vcd
+counterexample trace: engine_0/trace.yw
+  failed assertion subcore.\u_fv_subcore.u_fv_subcore_e2e.ast_3115_rdata_in_w_plus_1 at fv_subcore_e2e.sv:1281.3-1284.5 step 20
+  failed assertion subcore.\u_fv_subcore.u_fv_subcore_e2e.ast_3606_dbg_event_register at fv_subcore_e2e.sv:1372.3-1377.5 step 20
+  failed assertion subcore.\u_fv_subcore.u_fv_subcore_e2e.ast_3813_event_register at fv_subcore_e2e.sv:1753.3-1757.5 step 20
+  failed assertion subcore.\u_fv_subcore.u_fv_subcore_e2e.ast_3818_timer_p_c_events at fv_subcore_e2e.sv:1790.3-1794.5 step 20
