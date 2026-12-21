@@ -3,14 +3,18 @@ data LSB first, optional parity, 1 or 2 stop bits of 1.
 
     Format       frame format ("8N1", "7E1", ...): build / parse frame words
     bit_clocks   bit period in clocks, from the Image `config` (T1)
+    stated_baud  the baud a program states in its header (U-1)
     Monitor      decodes frames on a pad (TX checks)
+    BaudMeter    measures the bit period on a pad from its edges (TX checks)
     Driver       drives frames, glitches and breaks onto a pad (RX stimulus)
 """
 
 import random
+import re
 from dataclasses import dataclass
+from pathlib import Path
 
-from cocotb.triggers import FallingEdge, RisingEdge, Timer
+from cocotb.triggers import Edge, FallingEdge, RisingEdge, Timer
 from cocotb.utils import get_sim_time
 
 
@@ -77,6 +81,23 @@ def bit_clocks(cfg):
     return (cfg["T1_PER"] + 1 + cfg.get("T1_FRAC", 0) / 256) * psc
 
 
+def stated_baud(img, repo):
+    """The baud stated in the header comment of the program (U-1: "...115200 baud"),
+    from the first source file of the Image that states one (a chip file includes
+    the UART program). None if no source states it."""
+    for src in img.meta.get("sources", []):
+        path = Path(src["file"])
+        header = []
+        for line in (path if path.is_absolute() else repo / path).read_text().splitlines():
+            if not line.startswith(";"):
+                break
+            header.append(line)
+        m = re.search(r"(\d+)\s*baud", "\n".join(header))
+        if m:
+            return int(m.group(1))
+    return None
+
+
 def now_ns():
     return get_sim_time("ns")
 
@@ -141,3 +162,35 @@ class Driver:
     async def idle(self, t_ns):
         self.pads.drive(self.pad, 1)
         await wait_ns(t_ns)
+
+
+class BaudMeter:
+    """Every edge of a pad, for measuring the bit period actually sent. Frames
+    are given by their start time (from the Monitor)."""
+
+    def __init__(self, signal):
+        self.sig, self.edges = signal, []
+
+    async def run(self):
+        while True:
+            await Edge(self.sig)
+            self.edges.append(now_ns())
+
+    def measure(self, starts, nbits, bit_ns):
+        """(measured bit period in ns, worst edge offset in ns): each edge inside a
+        frame belongs to bit boundary k = round((t - start) / bit_ns); the period
+        is the least-squares fit of t - start = k * period over all frames."""
+        sxy = sxx = 0.0
+        pairs = []
+        for t0 in starts:
+            for t in self.edges:
+                if t0 < t < t0 + (nbits + 0.5) * bit_ns:
+                    k = round((t - t0) / bit_ns)
+                    if k:
+                        pairs.append((t - t0, k))
+                        sxy += (t - t0) * k
+                        sxx += k * k
+        if not sxx:
+            return None, None
+        period = sxy / sxx
+        return period, max(abs(dt - k * period) for dt, k in pairs)

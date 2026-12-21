@@ -5,7 +5,7 @@
     cov.hit("format", "8N1")
     tb.coverage.append(cov)          # SubcoreTB.finish() writes it
 
-Each run writes (and adds to) <COV_DIR>/cov_<name>.json; scripts/run_seeds.py
+Each run writes (and adds to) <OUT_DIR>/cov_<name>.json; scripts/run_seeds.py
 merges every seed's files and prints the bins never hit.
 """
 

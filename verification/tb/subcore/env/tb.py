@@ -1,7 +1,7 @@
 """SubcoreTB: everything a protocol test needs around tb_subcore.
 
     tb = SubcoreTB(dut)                 # clock started, nothing else
-    img = image.assemble("software/proto_asm/examples/uart_tx.s")
+    img = image.assemble("software/proto_asm/examples/uart_tx.s", core="sc0")
     await tb.load(img)                  # rst_n, Image writes in bring-up order, RUN
     await tb.sc0.push_a(0x0201)         # play the main core
     ...
@@ -228,18 +228,29 @@ class SubcoreTB:
     async def load(self, img, start=True, same_clock=False):
         """Bring-up of architecture §6.5 for one Image, from rst_n:
         reset -> HALT -> cfg / prog sections -> SOFT_RESET -> pad sections -> start.
-        same_clock: start SC0 and SC1 with the run_i strobe instead of CTRL.RUN."""
+
+        Halted and soft-reset: every sub-core the Image writes, so also sc1 when
+        sc0 borrows its rows (`.split 24` / `32`). Started: the cores the Image
+        targets (metadata `target.cores`). Only the pair sc0/sc1 is in this
+        testbench; an Image for sc2/sc3 or the main core is refused (chip-top scope).
+        same_clock: start the cores with the run_i strobe instead of CTRL.RUN."""
         self.img = img
-        cores = [c for c in img.cores() if c in WINDOW] or ["sc0"]
+        outside = sorted({s.block for s in img.sections if s.block not in (*WINDOW, "pin")})
+        outside += [c for c in img.cores() if c not in WINDOW]
+        if outside:
+            raise ValueError(f"{img.name}: {', '.join(sorted(set(outside)))} not in this testbench "
+                             "(sub-core pair sc0/sc1 only; the rest is chip-top scope)")
+        cores = img.cores() or ["sc0"]
+        touched = sorted({s.block for s in img.sections if s.block in WINDOW} | set(cores))
         await self.reset()
         self._quiet(img)
-        for c in cores:
+        for c in touched:
             await self.window(c).ctrl(HALT)
             assert (await self.window(c).status())["halted"], f"{c} did not halt"
         for s in (s for s in img.sections if s.kind != "pad"):
             for a, d in s.writes():
                 await self.bus.write(a, d)
-        for c in cores:
+        for c in touched:
             await self.window(c).ctrl(SOFT_RESET)
         for s in (s for s in img.sections if s.kind == "pad"):
             for a, d in s.writes():
@@ -286,6 +297,6 @@ class SubcoreTB:
         if self.sva_errors():
             errors.append(f"{self.sva_errors()} SVA failure(s), see 'SVA FAIL' in the log")
         for cov in self.coverage:
-            cov.write(os.environ.get("COV_DIR", "."))
+            cov.write(os.environ.get("OUT_DIR", "."))
         assert not errors, "; ".join(errors)
 
