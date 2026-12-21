@@ -62,7 +62,7 @@ A failure is also entered in the findings table of its protocol README.
 <!-- results -->
 | Date | Commit | proto-asm | Seeds | Test runs | Result | Coverage |
 |---|---|---|---|---|---|---|
-| 2026-12-21 | `f6770b8-dirty` | 0.5.0 | 4 | 32 x 4 = 128 | all pass | 32/32 bins |
+| 2026-12-21 | `277f620` | 0.5.0 | 8 | 32 x 8 = 256 | all pass | 32/32 bins |
 
 ## Tests
 
