@@ -1,5 +1,5 @@
 // -----------------------------------------------------------------------------
-// uart_tx_sva: bit timing of a UART TX pad (protocols/uart/README.md UT-C1 to
+// uart_tx_sva: bit timing of a UART TX pad (protocols/uart/uart_testplan.md UT-C1 to
 // UT-C3). Bound into tb_subcore; sees only the pads. Off until cocotb sets
 // `en`, `sel` (pad index of tb_subcore.pads), `per` (bit period in clocks,
 // whole number: FRAC = 0) and `nbits` (frame length, start bit included).

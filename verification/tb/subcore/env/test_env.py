@@ -1,5 +1,10 @@
-"""Checks of the environment itself, before any protocol test is trusted:
-the Image reader, the bus master and address decode, and the loader."""
+"""Checks of the environment itself, before any protocol test is trusted.
+
+    test_image_reader   the Image reader accepts proto-asm output, refuses broken files
+    test_bus            bus master and address decode (SC0, SC1, pin layer)
+    test_load           loader on either sub-core, start by CTRL.RUN or run_i
+    test_load_split     loader with an Image that borrows the partner's rows (.split 24)
+"""
 
 import struct
 
@@ -9,18 +14,19 @@ from env import image
 from env.tb import HALT, PIN_LAYER, WINDOW, SubcoreTB, out_pad_index
 
 PROGRAM = "software/proto_asm/examples/uart_tx.s"     # any program with a pad section
+SPLIT = "software/proto_asm/examples/i2c_multi_controller.s"   # sc0 with .split 24
 
 
 @cocotb.test()
 async def test_image_reader(dut):
     """The reader accepts the assembler's Image and refuses each broken one (§9)."""
-    img = image.assemble(PROGRAM)
+    img = image.assemble(PROGRAM, core="sc0")
     kinds = [s.kind for s in img.sections]
     assert kinds == sorted(kinds, key=lambda k: k == "pad"), "pad sections must come last"
     assert len(img.writes()) == img.header["word_count"]
     assert img.symbols("sc0") and img.config("sc0"), "metadata missing"
 
-    raw = image.assemble_bytes(PROGRAM)
+    raw = image.assemble_bytes(PROGRAM, core="sc0")
     words_end = 32 + 8 * img.header["section_count"] + 2 * img.header["word_count"]
 
     def patched(offset, fmt, value):
@@ -98,3 +104,25 @@ async def test_load(dut, core, same_clock):
     await tb.window(core).ctrl(HALT)
     assert (await tb.window(core).status())["halted"]
     await tb.finish([core], allow=("fa_empty",))
+
+
+@cocotb.test()
+async def test_load_split(dut):
+    """An sc0 program with .split 24 also writes rows 0-7 of sc1. The loader
+    must halt and soft-reset sc1 too, start only sc0, and leave sc1 halted."""
+    tb = SubcoreTB(dut)
+    img = image.assemble(SPLIT, core="sc0")
+    assert img.header["split01"] == 24 and img.cores() == ["sc0"]
+    assert any(s.block == "sc1" and s.kind == "prog" for s in img.sections), "no borrowed rows in the Image"
+    await tb.load(img)
+    await tb.cycles(1000)
+    assert not (await tb.sc0.status())["halted"], "sc0 not running"
+    assert (await tb.sc1.status())["halted"], "sc1 was started: it only lends its rows"
+    for bad in ("software/proto_asm/examples/uart_tx.s",):     # sc2 is chip-top scope
+        try:
+            await tb.load(image.assemble(bad, core="sc2"), start=False)
+        except ValueError as e:
+            tb.log.info("refused as expected: %s", e)
+        else:
+            raise AssertionError("an Image for sc2 was loaded")
+    await tb.finish(["sc0", "sc1"], allow=("fa_empty",))
