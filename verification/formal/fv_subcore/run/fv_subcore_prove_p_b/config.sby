@@ -35,13 +35,13 @@
 [options]
 multiclock on
 mode prove
-timeout 11100
+timeout 29700
 # CEX traces by yosys sim from the witness, not by an SMT replay (the yices replay
 # of several CEXs went past 2 GB in prove_p_a and prove_p_b)
 vcd_sim on
 
 [engines]
-abc --keep-going pdr -T 10200
+abc --keep-going pdr -T 28800
 
 [script]
 # Package, RTL in sc_pair.f order, then the property files

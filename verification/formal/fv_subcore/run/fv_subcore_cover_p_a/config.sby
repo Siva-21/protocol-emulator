@@ -38,7 +38,7 @@ multiclock on
 # of several CEXs went past 2 GB in prove_p_a and prove_p_b)
 mode cover
 depth 60
-timeout 4500
+timeout 29700
 
 [engines]
 smtbmc bitwuzla

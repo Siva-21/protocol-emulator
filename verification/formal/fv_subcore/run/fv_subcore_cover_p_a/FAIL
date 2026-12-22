@@ -1,6 +1,6 @@
-Elapsed clock time [H:MM:SS (secs)]: 1:15:01 (4501)
-Elapsed process time [H:MM:SS (secs)]: 0:00:06 (6)
-engine_0 (smtbmc bitwuzla) did not return a status
+Elapsed clock time [H:MM:SS (secs)]: 4:21:51 (15711)
+Elapsed process time [H:MM:SS (secs)]: 3:44:18 (13458)
+engine_0 (smtbmc bitwuzla) returned FAIL
 cover trace: engine_0/trace0.vcd
 cover trace: engine_0/trace0.yw
   reached cover statement subcore.\u_fv_subcore.u_fv_subcore_sysbus_if.cov_3115_write at fv_subcore_sysbus_if.sv:69.3-72.5 step 4
@@ -56,6 +56,7 @@ cover trace: engine_0/trace24.vcd
 cover trace: engine_0/trace24.yw
   reached cover statement subcore.\u_fv_subcore.u_fv_subcore_e2e.cov_3604_levels_full at fv_subcore_e2e.sv:2594.3-2597.5 step 16
 cover trace: engine_0/trace25.vcd
+cover trace: engine_0/trace25.yw
   reached cover statement subcore.\u_fv_subcore.u_fv_subcore_sys_ctrl_if.cov_3204_first_tick16 at fv_subcore_sys_ctrl_if.sv:139.3-142.5 step 36
   reached cover statement subcore.\u_fv_subcore.u_fv_subcore_sys_ctrl_if.cov_3204_tick16_after_restart at fv_subcore_sys_ctrl_if.sv:145.3-148.5 step 36
 cover trace: engine_0/trace3.vcd
