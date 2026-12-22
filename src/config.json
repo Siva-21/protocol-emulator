@@ -17,11 +17,18 @@
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
-  "CLOCK_PERIOD": 20,
+  "//": "TRIAL (Dec 2026): 25 ns = 40 MHz, the lower fallback PD plan C2 allows (architecture",
+  "//": "1.0: 50 MHz target, 48 or 40 MHz functionally the same). Three runs at 20 ns missed",
+  "//": "setup at nom_slow by 1.2-3.7 ns on SRAM A_DOUT -> main core; 48 MHz (20.83 ns) would",
+  "//": "not cover that. Not yet an accepted change of the target: info.yaml clock_hz and",
+  "//": "test/test.py still say 50 MHz.",
+  "CLOCK_PERIOD": 25,
 
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
-  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
-  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
+  "//": "Raised from 0.1 / 0.05: run 50863167163 ended with 45 hold violations at nom_fast",
+  "//": "(worst -0.06 ns) after detailed routing; the extra margin covers that drift.",
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.15,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.15,
 
   "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",
   "RUN_LINTER": 1,
