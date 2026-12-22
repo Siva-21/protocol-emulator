@@ -138,6 +138,18 @@
   "//": "43.2 MHz after detailed routing: slow edges on long nets are the likely cause.",
   "RUN_POST_GRT_DESIGN_REPAIR": true,
 
+  "//": "Long nets: in run 50863167163 the worst setup path ended in an o21ai_1 driving",
+  "//": "0.372 pF (5.5 ns slew, 4.1 ns delay) that design repair had not seen, and the",
+  "//": "routed layout had 75 max-cap / 183 max-slew violations at nom_slow against 13 / 9",
+  "//": "found after global routing. A wire-length cap buffers long nets whatever the",
+  "//": "parasitic estimate says; larger margins leave room for estimate-to-route drift.",
+  "DESIGN_REPAIR_MAX_WIRE_LENGTH": 400,
+  "GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH": 400,
+  "DESIGN_REPAIR_MAX_SLEW_PCT": 30,
+  "DESIGN_REPAIR_MAX_CAP_PCT": 30,
+  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 20,
+  "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 20,
+
   "//": "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",
   "//": "!!! DO NOT CHANGE ANYTHING BELOW THIS POINT !!!",
   "//": "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",
