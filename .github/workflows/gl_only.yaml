@@ -53,6 +53,53 @@ jobs:
             echo "<details open><summary><h1>Magic DRC report (full)</h1></summary><pre>"
             head -c 600000 "$RPT"; echo "</pre></details>"; } >> $GITHUB_STEP_SUMMARY
 
+      # Max slew / max cap violators of the final STA, every corner, with the
+      # limit, value and slack of each pin (report_check_types -violators).
+      - name: Max slew / max cap violators (final STA)
+        shell: bash
+        run: |
+          D=$(find gds_logs -type d -name '*-openroad-stapostpnr' | sort | tail -1)
+          [ -n "$D" ] || { echo "no STAPostPNR directory"; exit 1; }
+          for c in "$D"/nom_*; do
+            echo "===== $(basename $c) ====="
+            awk '/report_check_types/{p=1} p' "$c/checks.rpt" | grep -vE "^\s*$|^=+$"
+          done | tee slew_cap.log
+          { echo "<details open><summary><h1>Max slew / max cap violators ($D)</h1></summary><pre>"
+            cat slew_cap.log; echo "</pre></details>"; } >> $GITHUB_STEP_SUMMARY
+
+  sram_tieoffs:
+    runs-on: ubuntu-24.04
+    steps:
+      # What drives the SRAM's tied-off inputs (A_BM, A_DLY, BIST) in the final netlist.
+      - name: Download tt_submission of the gds run
+        uses: actions/download-artifact@v8
+        with:
+          name: tt_submission
+          run-id: ${{ env.GDS_RUN_ID }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: SRAM tie-off drivers
+        shell: bash
+        run: |
+          python3 - tt_submission/*.v <<'PY' | tee tie.log
+          import re, sys
+          txt = open(sys.argv[1]).read()
+          m = re.search(r"RM_IHPSG13_1P_512x16_c2_bm_bist\s+\S+\s*\((.*?)\);", txt, re.S)
+          conns = dict(re.findall(r"\.(\w+)\(([^()]*)\)", m.group(1)))
+          for pin in sorted(conns):
+              if re.match(r"A_(BM|DLY|BIST)", pin):
+                  print(f"{pin:16s} <- {conns[pin].strip()}")
+          nets = {n.strip().strip('{}') for p, n in conns.items() if re.match(r"A_(BM|DLY)", p)}
+          nets = {x.strip() for n in nets for x in n.split(',') if x.strip()}
+          print("\ndrivers of those nets:")
+          for inst in re.finditer(r"(sg13cmos5l_\w+)\s+(\S+)\s*\((.*?)\);", txt, re.S):
+              for pin, net in re.findall(r"\.(\w+)\(([^()]*)\)", inst.group(3)):
+                  if net.strip() in nets and pin in ("X", "Y", "Q", "L_HI", "L_LO", "HI", "LO"):
+                      fan = sum(1 for _ in re.finditer(r"\(" + re.escape(net.strip()) + r"\)", txt)) - 1
+                      print(f"{net.strip():24s} driven by {inst.group(1)} {inst.group(2)}.{pin}, loads {fan}")
+          PY
+          { echo "<details open><summary><h1>SRAM tie-off drivers</h1></summary><pre>"
+            cat tie.log; echo "</pre></details>"; } >> $GITHUB_STEP_SUMMARY
+
   gl_test:
     runs-on: ubuntu-24.04
     steps:
