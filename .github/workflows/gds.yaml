@@ -94,6 +94,10 @@ jobs:
           rc=${PIPESTATUS[0]}
           { echo "<details open><summary><h1>Magic DRC vs SRAM outline</h1></summary><pre>"
             cat magic_split.log; echo "</pre></details>"; } >> $GITHUB_STEP_SUMMARY
+          # Full Magic report: every rule and every marker (coordinates in um).
+          echo "===== $RPT ====="; cat "$RPT"
+          { echo "<details><summary><h1>Magic DRC report (full)</h1></summary><pre>"
+            head -c 600000 "$RPT"; echo "</pre></details>"; } >> $GITHUB_STEP_SUMMARY
           exit $rc
 
       # Timing detail from the final STA, so a timing failure can be diagnosed from the

@@ -10,7 +10,7 @@ from cocotb.triggers import ClockCycles
 
 @cocotb.test()
 async def test_reset_pads_none(dut):
-    cocotb.start_soon(Clock(dut.clk, 20, unit="ns").start())  # 50 MHz
+    cocotb.start_soon(Clock(dut.clk, 25, unit="ns").start())  # 40 MHz
 
     dut.ena.value = 1
     dut.ui_in.value = 0
