@@ -35,7 +35,8 @@ SRAM FIFO test design (`CodeKboi/tt_um_sram`, branch `magic-sram-check`, commit
 | `DESIGN_REPAIR_MAX_WIRE_LENGTH`, `GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH` | 400 µm | Buffers long nets regardless of the parasitic estimate; worst path in run 50863167163 ended in an o21ai_1 driving 0.372 pF |
 | `DESIGN_REPAIR_MAX_SLEW_PCT` / `_CAP_PCT`, `GRT_` versions | 30 / 30 %, 20 / 20 % (were 20, 10) | Routed layout had 75 max-cap / 183 max-slew violations at nom_slow vs 13 / 9 found after global routing |
 | `CLOCK_PERIOD` | 25 ns (40 MHz), **trial** | PD plan C2 fallback (architecture 1.0: 48 or 40 MHz functionally the same as 50). Runs at 20 ns missed setup at nom_slow by 1.2–3.7 ns on SRAM `A_DOUT` → main core. Needs acceptance before it becomes the target; `info.yaml` and `test/test.py` still use 50 MHz |
-| `PL_` / `GRT_RESIZER_HOLD_SLACK_MARGIN` | 0.15 / 0.15 ns (were 0.1 / 0.05) | 45 hold violations at nom_fast (worst −0.06 ns) after detailed routing in run 50863167163 |
+| `PL_` / `GRT_RESIZER_HOLD_SLACK_MARGIN` | 0.1 / 0.1 ns (template 0.1 / 0.05; 0.15 / 0.15 tried) | 0.05 left 45 hold violations at nom_fast (run 50863167163); 0.15 put 1.93 ns of hold-delay cells on the last failing setup path (run 51145821577) |
+| `PL_TIMING_DRIVEN` | true | The SRAM-output critical path crossed the die through 17 long-wire repeaters (6.85 ns); timing-driven placement pulls its logic towards the SRAM (PD plan R3, S6) |
 
 ## Sign-off checklist (per run)
 

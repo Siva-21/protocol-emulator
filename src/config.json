@@ -25,10 +25,17 @@
   "CLOCK_PERIOD": 25,
 
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
-  "//": "Raised from 0.1 / 0.05: run 50863167163 ended with 45 hold violations at nom_fast",
-  "//": "(worst -0.06 ns) after detailed routing; the extra margin covers that drift.",
-  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.15,
-  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.15,
+  "//": "Hold margins 0.1 / 0.1 (were 0.1 / 0.05, then 0.15 / 0.15). At 0.15 / 0.15 (run",
+  "//": "51145821577) hold passed but for -0.01 ns at nom_fast, while 3 hold-delay cells",
+  "//": "(1.93 ns) sat on the one failing setup path (-0.59 ns at nom_slow).",
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.1,
+
+  "//": "Timing-driven global placement (PD plan R3/S6): A_DOUT is the main core's",
+  "//": "instruction register (no IR flops), and the critical path from it crossed the die",
+  "//": "through 17 long-wire repeaters (6.85 ns) in run 51145821577. Timing-driven",
+  "//": "placement weights those nets so the logic they reach is pulled towards the SRAM.",
+  "PL_TIMING_DRIVEN": true,
 
   "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",
   "RUN_LINTER": 1,
