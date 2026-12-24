@@ -1,0 +1,25 @@
+error[E0101]: expected a source after `,`, found the end of the line
+  --> E0101_lists.s:1:14
+   |
+ 1 | .ext mask=E0,
+   |              ^
+
+error[E0101]: expected `:` and the number of pins, as in `pins=uio0:8`, found the end of the line
+  --> E0101_lists.s:2:15
+   |
+ 2 | .tap pins=uio0
+   |               ^
+
+error[E0101]: expected the outputs to set, such as `O0=1`, found the end of the line
+  --> E0101_lists.s:3:8
+   |
+ 3 | .pat P1
+   |        ^
+
+error[E0101]: expected the end of the line, found `SB`
+  --> E0101_lists.s:4:10
+   |
+ 4 | .sbit SA SB
+   |          ^^
+
+`E0101_lists.s` was not assembled: 4 errors

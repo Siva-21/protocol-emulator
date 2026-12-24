@@ -1,6 +1,10 @@
 # Makefile
 # See https://docs.cocotb.org/en/stable/quickstart.html for more info
 
+# Make paths work with `make -C test` as well as `cd test && make`
+PWD := $(CURDIR)
+export PWD
+
 # defaults
 # RTL runs default to Verilator, or Icarus if Verilator is not on PATH.
 # Gate-level runs stay on Icarus. Tiny Tapeout's gl_test action installs only
@@ -49,7 +53,7 @@ PROJECT_SOURCES = common/icg.v \
                   pin_layer/pin_layer_pad.v \
                   pin_layer/pin_layer.v \
                   common/rst_sync.v \
-                  tt_um_protocol_emulator.v
+                  tt_um_protocol_emulator/tt_um_protocol_emulator.v
 
 ifneq ($(GATES),yes)
 

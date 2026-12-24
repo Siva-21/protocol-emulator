@@ -1,0 +1,25 @@
+error[E0504]: cannot read `parts/nothing.s`: No such file or directory
+  --> parts/missing.s:1:10
+   |
+ 1 | .include "nothing.s"
+   |          ^^^^^^^^^^^
+   |
+   = help: the path starts from the folder of the file with this `.include`
+
+error[E0504]: cannot read `parts`: Is a directory
+  --> E0504_cannot_read.s:3:10
+   |
+ 3 | .include "parts"
+   |          ^^^^^^^
+   |
+   = help: the path starts from the folder of the file with this `.include`
+
+error[E0105]: there is no state called `NOWHERE`
+  --> E0504_cannot_read.s:6:8
+   |
+ 6 | A : -> NOWHERE
+   |        ^^^^^^^
+   |
+   = help: add a line starting with `NOWHERE :`
+
+`E0504_cannot_read.s` was not assembled: 3 errors

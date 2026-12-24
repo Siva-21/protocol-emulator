@@ -1,0 +1,9 @@
+error[E0105]: there is no state called `ABROT`
+  --> E0105_vector.s:1:19
+   |
+ 1 | .pre P0 ev=E1 vec=ABROT always=1
+   |                   ^^^^^
+   |
+   = help: did you mean `ABORT`?
+
+`E0105_vector.s` was not assembled: 1 error

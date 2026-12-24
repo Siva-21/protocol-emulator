@@ -1,0 +1,26 @@
+error[E0203]: the name `TX` is used for two pins
+  --> E0203_name_for_two_pins.s:2:22
+   |
+ 2 | .out O1 pin=uo3 name=TX
+   |                      ^^ names `uo3` here
+   |
+   = note: it already names `uo2` (line 1)
+   = help: give each pin its own name
+
+error[E0109]: `3RX` is not a valid name
+  --> E0203_name_for_two_pins.s:3:22
+   |
+ 3 | .evu E0 pin=ui3 name=3RX
+   |                      ^^^
+   |
+   = help: a name starts with a letter or `_` and has only letters, digits and `_`
+
+error[E0111]: `O2` needs `pin=`
+  --> E0203_name_for_two_pins.s:4:6
+   |
+ 4 | .out O2 name=CLK
+   |      ^^
+   |
+   = help: `name` is the name of the pin: add `pin=`, or remove `name=`
+
+`E0203_name_for_two_pins.s` was not assembled: 3 errors

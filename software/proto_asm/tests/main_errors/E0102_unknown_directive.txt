@@ -1,0 +1,17 @@
+error[E0102]: unknown directive `.eqv`
+  --> E0102_unknown_directive.s:1:1
+   |
+ 1 | .eqv A, 1
+   | ^^^^
+   |
+   = help: did you mean `.equ`?
+
+error[E0102]: unknown directive `.ascii`
+  --> E0102_unknown_directive.s:2:1
+   |
+ 2 | .ascii "text"
+   | ^^^^^^
+   |
+   = help: the main core has `.equ`, `.word` and `.byte`
+
+`E0102_unknown_directive.s` was not assembled: 2 errors

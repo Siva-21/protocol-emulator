@@ -1,0 +1,19 @@
+error[E0113]: `.cnt` is given twice
+  --> E0113_once.s:2:1
+   |
+ 2 | .cnt dec=T1P
+   | ^^^^
+   |
+   = note: the first one is on line 1
+   = help: put everything on one line
+
+error[E0113]: `.pat P1` is given twice
+  --> E0113_once.s:4:6
+   |
+ 4 | .pat P1 O1=1
+   |      ^^
+   |
+   = note: the first one is on line 3
+   = help: put all its parameters on one line
+
+`E0113_once.s` was not assembled: 2 errors

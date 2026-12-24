@@ -1,0 +1,9 @@
+error[E0105]: there is no state called `B2`
+  --> tabs_and_crlf.s:1:15
+   |
+ 1 | A	:	T1P ?	A : B2 ; é
+   |  	 	     	    ^^
+   |
+   = help: add a line starting with `B2 :`
+
+`tabs_and_crlf.s` was not assembled: 1 error

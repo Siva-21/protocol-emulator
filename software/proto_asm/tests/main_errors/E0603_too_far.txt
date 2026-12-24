@@ -1,0 +1,28 @@
+error[E0603]: too far for `BNE`
+  --> E0603_too_far.s:42:22
+   |
+42 |         BNE  r1, r0, loop
+   |                      ^^^^ this is 42 words back
+   |
+   = note: `BNE` reaches 32 words back and 31 forward from the next instruction
+   = help: use `BEQ` to jump over a `JMP loop`
+
+error[E0603]: too far for `BLTU`
+  --> E0603_too_far.s:43:22
+   |
+43 |         BLTU r1, r2, loop
+   |                      ^^^^ this is 43 words back
+   |
+   = note: `BLTU` reaches 32 words back and 31 forward from the next instruction
+   = help: branch to a `JMP loop` that is near enough
+
+error[E0603]: too far for `BEQ`
+  --> E0603_too_far.s:44:22
+   |
+44 |         BEQ  r1, r2, end
+   |                      ^^^ this is 40 words forward
+   |
+   = note: `BEQ` reaches 32 words back and 31 forward from the next instruction
+   = help: use `BNE` to jump over a `JMP end`
+
+`E0603_too_far.s` was not assembled: 3 errors

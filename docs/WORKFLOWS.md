@@ -8,9 +8,13 @@ Step-by-step guide for every flow in this repo. It assumes:
 - commands run **inside pe-verif from the repo root** unless a step says otherwise:
 
 ```bash
-verification/docker/pe-shell.sh          # on the host, from the repo root
-cd /foss/designs/protocol-emulator       # inside the container
+verification/docker/pe-shell.sh                       # on the host, from the repo root:
+                                                      # the shell starts in /foss/designs/protocol-emulator
+verification/docker/pe-shell.sh scripts/lint_rtl.sh   # or one command, same folder
 ```
+
+`pe-shell.sh` (and `pe-desktop.sh`) start in the container folder that matches
+the host's current folder below `$DESIGNS`; outside it, in `/foss/designs`.
 
 All paths below are relative to the repo root. Replace `<block>` with your
 block name (lower case, e.g. `spi_rx`).
@@ -36,15 +40,15 @@ Contents:
 ## Repo hierarchy
 
 ```
-src/                                  RTL that gets hardened
-  tt_um_protocol_emulator.v           Tiny Tapeout top (plain Verilog)
+src/                                  RTL
+  tt_um_protocol_emulator/            Tiny Tapeout top (.v + .f): hardened, and checked as a unit
   <block>/<block>.v ...               one folder per block
   <block>/<block>.f                   file list, paths relative to the repo root
 test/                                 top-level cocotb test (TT template: tb.v, test.py, Makefile)
 verification/
   docker/                             pe-verif Dockerfile, pe-shell.sh, pe-desktop.sh
   tb/<block>/                         block cocotb test (Makefile, test_<block>.py) and plain SV benches
-  formal/<block>/                     <block>.sby, <block>_props.sv
+  formal/fv_<block>/                  src/ (<block>.sby, <block>_props.sv), run/, issues/, testplan/
   probes/tt_um_<block>_probe.v        TT wrapper to harden one block on its own
   regress/                            regression runner (to come)
 scripts/                              check_rtl_frontend.sh, lint_rtl.sh, block_area.sh, harden_local.sh
@@ -57,6 +61,13 @@ info.yaml                             TT project file (top, sources, tiles, cloc
 Generated output is git-ignored everywhere: `runs/`, `tt/`, `tt_submission/`,
 `.venv*/`, `sim_build/`, `obj_dir/`, `results.xml`, `*.vvp`, `*.log`, `*.vcd`,
 `*.fst`, sby work folders. `*.gtkw` (waveform save files) stay tracked.
+
+**The top.** `info.yaml` names the top that gets hardened:
+`src/tt_um_protocol_emulator/tt_um_protocol_emulator.v`. It is also a unit like any
+block: `rtl-checks` checks it through its `.f` (frontend, lint, area). Its file list
+appears three times and must stay the same in all three: the `.f`, `info.yaml`
+`source_files` (paths relative to `src/`) and `PROJECT_SOURCES` in `test/Makefile`.
+Physical-design settings and flow deviations: [pd_flow_deviations.md](pd_flow_deviations.md).
 
 ## Adding RTL for a new block
 
@@ -94,9 +105,12 @@ Generated output is git-ignored everywhere: `runs/`, `tt/`, `tt_submission/`,
    git fetch origin && git rebase origin/main
    git push -u origin feature/<block>
    ```
-8. **Do not add the block to `info.yaml`** until it is integrated into the real
-   Tiny Tapeout top. `info.yaml` lists only what the top uses; to harden a block
-   alone, use its [probe](#probe-one-block).
+8. **Integrate it in the top.** Instantiate it in
+   `src/tt_um_protocol_emulator/tt_um_protocol_emulator.v` and add its files, before
+   the top file, to `src/tt_um_protocol_emulator/tt_um_protocol_emulator.f`, to
+   `info.yaml` `source_files` and to `PROJECT_SOURCES` in `test/Makefile` (the three
+   lists stay the same). Adding to `info.yaml` changes the hardened design and starts
+   a full GDS run. To harden a block alone, use its [probe](#probe-one-block).
 
 ## Quick lint and elaboration
 
@@ -121,8 +135,9 @@ verilator --lint-only -Wall --top-module <block> $(sed 's/#.*//' src/<block>/<bl
 ## GitHub checks
 
 1. **What runs:** every push to any branch starts `rtl-checks`, `test`, `docs` and
-   `gds` (incl. precheck and gate-level test). `rtl-checks` also runs on
-   `pull_request`. Details: [Scripts and workflows](#scripts-and-workflows).
+   `gds` (incl. precheck and gate-level test), once per commit; a PR shows the
+   runs of its branch's pushes (no separate `pull_request` runs).
+   Details: [Scripts and workflows](#scripts-and-workflows).
 2. **Skip rule (`test`, `gds`):** a first job, *changes*, checks which paths the
    push changed. The heavy jobs (*test*; *gds* and with it *precheck*, *gl_test*,
    *viewer*) run only if it touched `src/**`, `test/**`, `info.yaml`,
@@ -154,11 +169,14 @@ verilator --lint-only -Wall --top-module <block> $(sed 's/#.*//' src/<block>/<bl
 
 Example below for a block with ports `clk`, `rst_n`, `en`, `count`, `wrap`.
 
-1. Create the folder:
+1. Create the folder (layout: [verification/formal/README.md](../verification/formal/README.md);
+   example: `verification/formal/fv_host_link/`). The older `formal/<block>/`
+   layout is superseded for new blocks.
    ```bash
-   mkdir -p verification/formal/<block>
+   mkdir -p verification/formal/fv_<block>/{src,run,issues,testplan}
    ```
-2. Properties in `verification/formal/<block>/<block>_props.sv`: a module whose
+   Plan the properties first in `testplan/<block>_fv_testplan.md`.
+2. Properties in `verification/formal/fv_<block>/src/<block>_props.sv`: a module whose
    inputs are the block's ports (and parameters), plus a `bind` that attaches it to
    every instance of `<block>`. The RTL in `src/` stays free of formal code.
    ```systemverilog
@@ -180,7 +198,7 @@ Example below for a block with ports `clk`, `rst_n`, `en`, `count`, `wrap`.
 
    bind <block> <block>_props #(.MAX(MAX)) u_props (.*);
    ```
-3. Job file `verification/formal/<block>/<block>.sby`: RTL and properties are read
+3. Job file `verification/formal/fv_<block>/src/<block>.sby`: RTL and properties are read
    with `read_slang` (SystemVerilog, supports `bind`); one task each for bounded
    check, unbounded proof and cover:
    ```ini
@@ -206,19 +224,21 @@ Example below for a block with ports `clk`, `rst_n`, `en`, `count`, `wrap`.
    prep -top <block>
 
    [files]
-   # relative to this folder: the files from src/<block>/<block>.f, then the properties
-   ../../../src/<block>/<block>.v
-   <block>_props.sv
+   # relative to run/: the files from src/<block>/<block>.f, then the properties
+   ../../../../src/<block>/<block>.v
+   ../src/<block>_props.sv
    ```
-4. Run **from the block's formal folder** (sby resolves `[files]` against the
-   current directory and writes its work folders next to the `.sby`):
+4. Run **from the block's `run/` folder** with `--prefix` (sby resolves `[files]`
+   against the current directory; without `--prefix` it would create its work
+   folders next to the `.sby`, in `src/`):
    ```bash
-   cd verification/formal/<block>
-   sby -f <block>.sby            # all tasks
-   sby -f <block>.sby prove      # one task
+   cd verification/formal/fv_<block>/run
+   sby -f --prefix <block> ../src/<block>.sby            # all tasks
+   sby -f --prefix <block> ../src/<block>.sby prove      # one task
    cd -
    ```
-   (`-f` replaces the work folders of a previous run.)
+   (`-f` replaces the work folders of a previous run.) `run/run.sh [task]` wraps
+   the same command and tees a log.
 
    **Task prefixes:** in a `.sby` file a line prefix selects tasks only if it is
    **one** task name at the very start of the line: `bmc:` or `~bmc:` (every task
@@ -236,11 +256,17 @@ Example below for a block with ports `clk`, `rst_n`, `en`, `count`, `wrap`.
    good:    read_slang <block>.v <block>_props.sv --top <block>
    bug_bmc: read_slang -DBUG <block>.v <block>_props.sv --top <block>
    ```
-5. Results, in `verification/formal/<block>/<block>_<task>/`:
+5. Results, in `verification/formal/fv_<block>/run/<block>_<task>/` (all of
+   `run/` except `run.sh` is git-ignored; sby's status database is
+   `run/<block>/status.sqlite`):
    - `status`: `PASS` / `FAIL` (exit code 0 / 2), `logfile.txt`: full log;
    - failing assertion: `engine_0/trace.vcd` (counterexample; the log names the
      assertion, file:line and step);
    - cover: `engine_0/trace0.vcd`, `trace1.vcd`, ... one per reached cover statement.
+6. A failing property: copy its trace to `issues/<PROP_ID>_<yyyymmdd>/trace.vcd`
+   with a `.gtkw` save file and `notes.md` (property, task/step, root cause, RTL vs
+   property vs spec fault, resolution or GitHub issue). That folder is tracked,
+   waveforms included.
 
 ## Formal trace debug
 
@@ -251,27 +277,30 @@ Example below for a block with ports `clk`, `rst_n`, `en`, `count`, `wrap`.
    verification/docker/pe-desktop.sh            # on the host, from the repo root
    ```
    Open <http://localhost:8080>, log in with the password from
-   `~/edatools/.vnc_password`, open a terminal.
+   `~/edatools/.vnc_password`, open a terminal. (The desktop is created in the
+   folder matching the host's current one; a desktop that is already running
+   keeps its folder, so the step below changes folder explicitly.)
 2. Open the trace (failing assertion or cover):
    ```bash
-   cd /foss/designs/protocol-emulator/verification/formal/<block>
+   cd /foss/designs/protocol-emulator/verification/formal/fv_<block>/run
    gtkwave <block>_bmc/engine_0/trace.vcd &       # counterexample
    surfer  <block>_cover/engine_0/trace0.vcd &    # cover trace
    ```
 3. In GTKWave: expand the hierarchy (`<block>` → `u_props`), add signals; the
    failing step is the last one in the trace. *File → Write Save File* stores the
-   signal setup as `*.gtkw` (tracked by git, if you want to keep it).
+   signal setup as `*.gtkw`; to keep a failure, save it with the trace in
+   `../issues/<PROP_ID>_<yyyymmdd>/` (tracked; `run/` is not).
 4. Read the source next to the waveform: the log names the failing assertion as
    `file:line` (e.g. `<block>_props.sv:32`); open the properties and the RTL in an
    editor in the desktop (`gedit`, `gvim`; `vim`/`nano` in the terminal):
    ```bash
-   gedit <block>_props.sv ../../../src/<block>/<block>.v &
+   gedit ../src/<block>_props.sv ../../../../src/<block>/<block>.v &
    ```
    Editing works on the host too: `/foss/designs` is your `$DESIGNS` folder.
 5. Stop the desktop when done: `verification/docker/pe-desktop.sh stop`.
 
 **On the host instead:** the traces are ordinary files below
-`~/edatools/designs/protocol-emulator/verification/formal/<block>/`. Open them with a
+`~/edatools/designs/protocol-emulator/verification/formal/fv_<block>/run/`. Open them with a
 GTKWave or Surfer installed on the host, or drag them into the Surfer web app
 (<https://app.surfer-project.org>, the file is read locally in the browser).
 
@@ -353,20 +382,20 @@ with `$dumpfile("dump.fst"); $dumpvars(0, tb_<block>);` and `$finish`:
 ## Top-level test
 
 The Tiny Tapeout template test in `test/` drives the TT top (`tb.v` + `test.py`).
-Run it from `test/` (`make -C test` does not work: the template Makefile uses `$PWD`).
+Run it from the repo root with `make -C test`, or from `test/` with plain `make`
+(the Makefile sets `PWD := $(CURDIR)`, so both work).
 
 1. RTL:
    ```bash
-   cd test
-   make -B                   # Verilator
-   make -B SIM=icarus        # Icarus
+   make -C test -B                     # Verilator
+   make -C test -B SIM=icarus          # Icarus
+   verification/docker/pe-shell.sh make -C test -B   # same, from the host
    ```
    Waveform: `test/tb.fst` (`gtkwave tb.fst tb.gtkw`), results: `test/results.xml`.
 2. Gate level (after a local hardening, which also runs this as its `gl-test` stage):
    ```bash
    cp tt_submission/*.v test/gate_level_netlist.v
-   cd test
-   make -B GATES=yes PDK_ROOT=$PDK_ROOT_CI/ciel/ihp-sg13/versions/89d42ee6d2fd9b50b86a1aada6fee6673c3e6008
+   make -C test -B GATES=yes PDK_ROOT=$PDK_ROOT_CI/ciel/ihp-sg13/versions/89d42ee6d2fd9b50b86a1aada6fee6673c3e6008
    ```
 3. On GitHub: `test` runs the RTL test on every push (artifact `test-results`);
    `gds` → *gl_test* runs the gate-level test on the CI netlist
@@ -383,9 +412,7 @@ the lid switch inhibited:
 ```bash
 # on the host, from the repo root (append --probe <block> to the script for a probe)
 systemd-inhibit --what=sleep:handle-lid-switch --why="local hardening" \
-  docker run --rm -u "$(id -u):$(id -g)" -v "${DESIGNS:-$HOME/edatools/designs}:/foss/designs:rw" \
-  -w /foss/designs/protocol-emulator ghcr.io/siva-21/pe-verif:2026.10 \
-  -s bash -c 'TMPDIR=$PWD/runs scripts/harden_local.sh'
+  verification/docker/pe-shell.sh bash -c 'TMPDIR=$PWD/runs scripts/harden_local.sh'
 ```
 
 ### Real top
@@ -531,7 +558,7 @@ this branch, never open a PR from it; delete it afterwards.**
 
 | Workflow | Trigger | Jobs / content |
 |---|---|---|
-| `rtl-checks` | push, pull_request, manual | frontend (yowasp-yosys 0.69), lint (Verilator), block-area (job summary) |
+| `rtl-checks` | push, manual | frontend (yowasp-yosys 0.69), lint (Verilator), block-area (job summary) |
 | `test` | push, manual; skipped without design changes (not on `main`) | top-level cocotb test (Verilator, RTL); artifact `test-results` |
 | `docs` | push, manual | TT datasheet from `docs/info.md` |
 | `gds` | push, manual; skipped without design changes (not on `main`) | gds → precheck, gl_test, viewer (GitHub Pages) |

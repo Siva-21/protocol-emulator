@@ -1,0 +1,10 @@
+error[E0304]: `sc1` has no program space left
+  --> E0304_split_32.s:23:7
+   |
+23 | .core sc1
+   |       ^^^
+   |
+   = note: `sc0` borrows all of it with `.split 32` (line 2)
+   = help: use `.split 24` on `sc0` and `.base 8` on `sc1`: both programs fit
+
+`E0304_split_32.s` was not assembled: 1 error

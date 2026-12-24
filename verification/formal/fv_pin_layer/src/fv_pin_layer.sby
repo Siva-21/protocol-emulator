@@ -1,0 +1,77 @@
+# fv_pin_layer.sby: SymbiYosys job for pin_layer (src/pin_layer/, files of pin_layer.f).
+# Testplan: ../testplan/pin_layer_fv_testplan.md
+#
+# Run from ../run/ (sby resolves [files] against the current directory):
+#   cd verification/formal/fv_pin_layer/run
+#   sby -f --prefix fv_pin_layer ../src/fv_pin_layer.sby [task ...]
+# Work folders: run/fv_pin_layer_<task>/ (git-ignored).
+#
+# multiclock on: the configuration latches (lword) and the clock-gated GPIO flops
+# (icg) are modelled exactly (clk2fflogic), and ui_in / uio_in may change between
+# the clk edges; every solver step is half a clk period, so a depth of 2*N steps
+# covers N clocks.
+#
+# Tasks:
+#   prove        unbounded proof of all asserts (abc pdr, --keep-going: one trace per
+#                failing assert, engine_0/trace_<n>.vcd); stopped after 2 hours
+#   prove_no_oc  as prove, without 4405 / 4408 (tap_oe = qoe of O5): checks that no
+#                assert depends on them. They were over-constraints with Subcore spec
+#                v1.0 and are exact since v1.1 (D-SC-22, KAN-33); the task is kept
+#   bmc          bounded check, quick counterexamples near reset (smtbmc bitwuzla),
+#                20 clocks; stopped after 2 hours
+#   cover        reach every cover (engine_0/trace<n>.vcd), 20 clocks; stopped after
+#                2 hours
+
+[tasks]
+prove
+prove_no_oc  prove  no_oc
+bmc
+cover
+
+[options]
+multiclock on
+prove: mode prove
+prove: timeout 7200
+bmc:   mode bmc
+bmc:   depth 40
+bmc:   timeout 7200
+cover: mode cover
+cover: depth 40
+cover: timeout 7200
+
+[engines]
+prove: abc --keep-going pdr
+bmc:   smtbmc bitwuzla
+cover: smtbmc bitwuzla
+
+[script]
+# RTL in pin_layer.f order, then the property files
+read_slang icg.v lword.v pin_layer_in.v pin_layer_pad.v pin_layer.v fv_pin_layer_sysbus_if.sv fv_pin_layer_host_link_if.sv fv_pin_layer_subcore_if.sv fv_pin_layer_sys_ctrl_if.sv fv_pin_layer_e2e.sv fv_pin_layer.sv --top pin_layer
+prep -top pin_layer
+# 4405 / 4408 removed (over-constraints with Subcore spec v1.0, exact since v1.1)
+no_oc: chformal -assume -remove c:*asm_4405* c:*asm_4408*
+# Out-of-range part-selects ($shiftx: symbolic pad / input index, RTL) give free
+# values instead of x: abc pdr (prove) takes no x bits
+techmap t:$shiftx
+setundef -anyseq
+# fv_gclk_* flops of fv_pin_layer.sv hold the previous solver step (4001, 4002, 4004):
+# make them global-clock flops (read_slang has no $global_clock). formalff marks clk
+# replaced_by_gclk, and sby's later formalff -assume would then hold clk constant
+# (against 4001): drop the mark
+formalff -clk2ff t:$dff n:*fv_gclk_* %i
+setattr -unset replaced_by_gclk w:*
+
+[files]
+# RTL from src/pin_layer/pin_layer.f, relative to run/
+../../../../src/common/icg.v
+../../../../src/common/lword.v
+../../../../src/pin_layer/pin_layer_in.v
+../../../../src/pin_layer/pin_layer_pad.v
+../../../../src/pin_layer/pin_layer.v
+# property files
+../src/fv_pin_layer_sysbus_if.sv
+../src/fv_pin_layer_host_link_if.sv
+../src/fv_pin_layer_subcore_if.sv
+../src/fv_pin_layer_sys_ctrl_if.sv
+../src/fv_pin_layer_e2e.sv
+../src/fv_pin_layer.sv

@@ -1,0 +1,3 @@
+.entry STRAT
+START : T1P ? STOP : STRT
+WAIT : -> NOWHERE

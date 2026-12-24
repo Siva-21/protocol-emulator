@@ -1,0 +1,10 @@
+error[E0502]: `.core` in an included file
+  --> parts/core.s:2:1
+   |
+ 2 | .core sc1
+   | ^^^^^
+   |
+   = note: this file is included from E0502_core_in_include.s:2
+   = help: only the top file chooses the core: move this line there
+
+`E0502_core_in_include.s` was not assembled: 1 error

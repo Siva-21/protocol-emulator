@@ -1,0 +1,9 @@
+error[E0108]: `per` is given twice
+  --> E0108_repeated_parameter.s:1:17
+   |
+ 1 | .tmr T1 per=433 per=434
+   |                 ^^^
+   |
+   = help: remove one of them
+
+`E0108_repeated_parameter.s` was not assembled: 1 error

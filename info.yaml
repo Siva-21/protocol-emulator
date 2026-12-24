@@ -4,7 +4,7 @@ project:
   author:       "Protocol Emulator Team"      # Your name
   discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
   description:  "Protocol emulator: four programmable sub-cores, main core, SPI host link"      # One line description of what your project does
-  language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
+  language:     "SystemVerilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
   clock_hz:     40000000       # Clock frequency in Hz (or 0 if not applicable)
 
   # How many tiles your design occupies? A single tile is about 202x155 uM.
@@ -50,7 +50,7 @@ project:
     - "pin_layer/pin_layer_pad.v"
     - "pin_layer/pin_layer.v"
     - "common/rst_sync.v"
-    - "tt_um_protocol_emulator.v"
+    - "tt_um_protocol_emulator/tt_um_protocol_emulator.v"
 
 # The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
 # This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).

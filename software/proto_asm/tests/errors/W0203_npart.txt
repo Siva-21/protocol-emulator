@@ -1,0 +1,8 @@
+warning[W0203]: `O2` and `O3` are each set to the inverse of the other
+  --> W0203_npart.s:2:6
+   |
+ 2 | .out O3 aux=NPART
+   |      ^^
+   |
+   = help: use `aux=NPART` on only one of them
+

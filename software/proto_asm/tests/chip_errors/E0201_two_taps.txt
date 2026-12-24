@@ -1,0 +1,11 @@
+error[E0201]: pin `uio0` is driven by two sub-cores
+  --> parts/tap.s:1:11
+   |
+ 1 | .tap pins=uio0:8
+   |           ^^^^ `sc2` drives `uio0` here
+   |
+   = note: `sc0` already drives `uio0` (line 1 of parts/tap.s, included from E0201_two_taps.s:2)
+   = note: for `sc2`, this file is included from E0201_two_taps.s:4
+   = help: give each sub-core its own pin; free output pins: uo1, uo2, uo3, uo4, ...
+
+`E0201_two_taps.s` was not assembled: 1 error

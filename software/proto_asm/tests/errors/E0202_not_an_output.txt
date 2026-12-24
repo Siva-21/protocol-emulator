@@ -1,0 +1,17 @@
+error[E0202]: `uo0` cannot be used as an output
+  --> E0202_not_an_output.s:1:13
+   |
+ 1 | .out O0 pin=uo0
+   |             ^^^ the chip sends data to the host on this pin
+   |
+   = help: output pins are uo1 to uo7 and uio0 to uio7
+
+error[E0202]: `ui4` cannot be used as an output
+  --> E0202_not_an_output.s:2:13
+   |
+ 2 | .out O1 pin=ui4
+   |             ^^^ this pin is an input only
+   |
+   = help: output pins are uo1 to uo7 and uio0 to uio7
+
+`E0202_not_an_output.s` was not assembled: 2 errors

@@ -1,0 +1,10 @@
+error[E0605]: `sc0` is not in this run
+  --> E0605_not_in_run.s:1:18
+   |
+ 1 |         LI   r1, sc0.FERR
+   |                  ^^^
+   |
+   = note: `sc0.FERR` is the number of a state of `sc0`; the assembler needs its program
+   = help: assemble the whole chip: leave out `--core main` and put the cores in one file with `.core main` and `.core sc0`
+
+`E0605_not_in_run.s` was not assembled: 1 error

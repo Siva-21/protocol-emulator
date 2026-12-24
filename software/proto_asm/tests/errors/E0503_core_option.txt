@@ -1,0 +1,9 @@
+error[E0503]: `.core` cannot be used with `--core`
+  --> E0503_core_option.s:1:1
+   |
+ 1 | .core sc0
+   | ^^^^^
+   |
+   = help: leave out `--core sc0` to assemble the whole file
+
+`E0503_core_option.s` was not assembled: 1 error

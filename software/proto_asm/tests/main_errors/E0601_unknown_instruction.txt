@@ -1,0 +1,25 @@
+error[E0601]: unknown instruction `MOV`
+  --> E0601_unknown_instruction.s:1:9
+   |
+ 1 |         MOV  r1, r2
+   |         ^^^
+   |
+   = note: the instructions are in Appendix A of the Main Subsystem specification
+
+error[E0601]: unknown instruction `haltt`
+  --> E0601_unknown_instruction.s:2:9
+   |
+ 2 |         haltt
+   |         ^^^^^
+   |
+   = help: did you mean `HALT`?
+
+error[E0601]: unknown instruction `FOO`
+  --> E0601_unknown_instruction.s:3:9
+   |
+ 3 |         FOO
+   |         ^^^
+   |
+   = note: the instructions are in Appendix A of the Main Subsystem specification
+
+`E0601_unknown_instruction.s` was not assembled: 3 errors
