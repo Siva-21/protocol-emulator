@@ -1,9 +1,7 @@
 ## How it works
 
-> **Status:** this shuttle entry is still the placeholder top
-> (`tt_um_protocol_emulator_placeholder`). The integrated design described below
-> is checked as RTL in the repository; hardening it (SRAM placement, power grid,
-> timing) is work in progress.
+> **Status:** this shuttle entry is the integrated design described below
+> (`tt_um_protocol_emulator`), hardened on IHP SG13CMOS5L at 8×4 tiles and 40 MHz.
 
 The Protocol Emulator is a chip that emulates digital communication protocols under
 the control of a host. A host (for example the RP2350 on the Tiny Tapeout demo board)

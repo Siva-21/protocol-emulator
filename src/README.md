@@ -6,15 +6,16 @@ async reset to 0, except the pin-layer input chains (no reset, D-PL-1).
 
 One folder per block, `src/<block>/`, with the file list `src/<block>/<block>.f`
 (paths relative to the repo root, `#` comments). The scripts in `scripts/` find
-the blocks through these lists. The hardened Tiny Tapeout top, the one
-`info.yaml` names, is still `tt_um_protocol_emulator_placeholder.v`.
+the blocks through these lists. The Tiny Tapeout top, the one `info.yaml` names
+and the one that gets hardened, is `tt_um_protocol_emulator/tt_um_protocol_emulator.v`.
 
 ## Tiny Tapeout top
 
 Integrated top `tt_um_protocol_emulator/tt_um_protocol_emulator.v`, file list
 `tt_um_protocol_emulator/tt_um_protocol_emulator.f` (every RTL file it needs, the
-top last). `rtl-checks` checks it as a unit (frontend, lint, area). It is not
-hardened yet: hardening it (SRAM placement, power grid, timing) is work in progress on branch `pd/sram-integration`; the hardened top is still the placeholder (`tt_um_protocol_emulator_placeholder.v`).
+top last). It is hardened (`info.yaml` lists the same files) and `rtl-checks`
+also checks it as a unit (frontend, lint, area). Physical-design settings:
+[../docs/pd_flow_deviations.md](../docs/pd_flow_deviations.md).
 
 Integration spec
 `docs/Integration_spec/Top_level_Integration_Specification_v1.pdf` (v1.0,

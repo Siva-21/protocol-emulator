@@ -41,8 +41,7 @@ Contents:
 
 ```
 src/                                  RTL
-  tt_um_protocol_emulator_placeholder.v  hardened Tiny Tapeout top (placeholder, in info.yaml)
-  tt_um_protocol_emulator/            integrated top (.v + .f): checked as a unit, not hardened yet
+  tt_um_protocol_emulator/            Tiny Tapeout top (.v + .f): hardened, and checked as a unit
   <block>/<block>.v ...               one folder per block
   <block>/<block>.f                   file list, paths relative to the repo root
 test/                                 top-level cocotb test (TT template: tb.v, test.py, Makefile)
@@ -63,11 +62,12 @@ Generated output is git-ignored everywhere: `runs/`, `tt/`, `tt_submission/`,
 `.venv*/`, `sim_build/`, `obj_dir/`, `results.xml`, `*.vvp`, `*.log`, `*.vcd`,
 `*.fst`, sby work folders. `*.gtkw` (waveform save files) stay tracked.
 
-**Two tops.** `info.yaml` names the top that gets hardened, and that is still the
-placeholder `src/tt_um_protocol_emulator_placeholder.v`. The integrated top
-`src/tt_um_protocol_emulator/tt_um_protocol_emulator.v` is a unit like any block:
-`rtl-checks` checks it through its `.f` (frontend, lint, area). Hardening it (SRAM
-placement, power grid, timing) is work in progress on branch `pd/sram-integration`.
+**The top.** `info.yaml` names the top that gets hardened:
+`src/tt_um_protocol_emulator/tt_um_protocol_emulator.v`. It is also a unit like any
+block: `rtl-checks` checks it through its `.f` (frontend, lint, area). Its file list
+appears three times and must stay the same in all three: the `.f`, `info.yaml`
+`source_files` (paths relative to `src/`) and `PROJECT_SOURCES` in `test/Makefile`.
+Physical-design settings and flow deviations: [pd_flow_deviations.md](pd_flow_deviations.md).
 
 ## Adding RTL for a new block
 
@@ -105,11 +105,12 @@ placement, power grid, timing) is work in progress on branch `pd/sram-integratio
    git fetch origin && git rebase origin/main
    git push -u origin feature/<block>
    ```
-8. **Do not add the block to `info.yaml`.** When it is integrated, instantiate it in
-   `src/tt_um_protocol_emulator/tt_um_protocol_emulator.v` and add its files to
-   `src/tt_um_protocol_emulator/tt_um_protocol_emulator.f` (before the top file).
-   `info.yaml` lists only what the hardened top uses; to harden a block alone,
-   use its [probe](#probe-one-block).
+8. **Integrate it in the top.** Instantiate it in
+   `src/tt_um_protocol_emulator/tt_um_protocol_emulator.v` and add its files, before
+   the top file, to `src/tt_um_protocol_emulator/tt_um_protocol_emulator.f`, to
+   `info.yaml` `source_files` and to `PROJECT_SOURCES` in `test/Makefile` (the three
+   lists stay the same). Adding to `info.yaml` changes the hardened design and starts
+   a full GDS run. To harden a block alone, use its [probe](#probe-one-block).
 
 ## Quick lint and elaboration
 
