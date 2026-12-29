@@ -31,6 +31,10 @@ jobs:
               - 'info.yaml'
               - 'scripts/**'
               - 'verification/docker/**'
+              - 'verification/stubs/**'
+              - 'librelane_plugin_*.py'
+              - 'odb_stripes.py'
+              - 'check_pg.tcl'
               - '.github/workflows/**'
 
   # precheck, gl_test and viewer need gds, so they are skipped with it.
@@ -48,6 +52,74 @@ jobs:
         uses: TinyTapeout/tt-gds-action@ttihp27a
         with:
           pdk: ihp-sg13cmos5l # or ihp-sg13g2
+
+      # SRAM power hookup (PD plan S2, W1): what Project.ExtendPowerStripes did, then
+      # a PSM connectivity check of VPWR and VGND on the final layout, run with the
+      # OpenROAD in the same LibreLane container that hardened the design.
+      # GeneratePDN's own check runs before the macro is connected, so config.json
+      # sets ERROR_ON_PDN_VIOLATIONS false; this step is the sign-off that replaces it.
+      - name: SRAM power hookup report
+        if: success() || failure()
+        shell: bash
+        run: |
+          {
+            echo "<details open><summary><h1>SRAM power hookup</h1></summary><pre>"
+            for f in runs/wokwi/*-project-extendpowerstripes*/*.log; do
+              [ -f "$f" ] && grep -E "^\[(INFO|WARNING|ERROR)\]" "$f" | grep -v "port shape (" || true
+            done
+            echo "</pre></details>"
+          } >> $GITHUB_STEP_SUMMARY
+          ODB=$(ls runs/wokwi/final/odb/*.odb)
+          V=$(python -c "import importlib.metadata as m; print(m.version('librelane'))")
+          docker run --rm -v "$PWD:$PWD" -w "$PWD" -e ODB="$ODB" "ghcr.io/librelane/librelane:$V" \
+            openroad -exit check_pg.tcl 2>&1 | tee check_pg.log
+          grep -q "^=== VGND" check_pg.log   # the script really ran
+          {
+            echo "<details open><summary><h1>check_power_grid (final layout)</h1></summary><pre>"
+            grep -E "^===|OK|FAILED|PSM-" check_pg.log | head -40
+            echo "</pre></details>"
+          } >> $GITHUB_STEP_SUMMARY
+          ! grep -q FAILED check_pg.log
+
+      # config.json sets ERROR_ON_MAGIC_DRC false because Magic flags the IHP SRAM
+      # macro's own GDS. That is only safe while every Magic marker lies inside the
+      # macro outline (PD plan S7); this step fails if any lies outside.
+      # Outline = MACROS location (3.36, 11.34) + 236.80 x 191.34 um.
+      - name: Magic DRC markers vs SRAM outline
+        if: success() || failure()
+        shell: bash
+        run: |
+          RPT=$(ls runs/wokwi/*-magic-drc/reports/drc.magic.rpt | tail -1)
+          python3 scripts/magic_drc_split.py "$RPT" 3.36 11.34 240.16 202.68 | tee magic_split.log
+          rc=${PIPESTATUS[0]}
+          { echo "<details open><summary><h1>Magic DRC vs SRAM outline</h1></summary><pre>"
+            cat magic_split.log; echo "</pre></details>"; } >> $GITHUB_STEP_SUMMARY
+          exit $rc
+
+      # Timing detail from the final STA, so a timing failure can be diagnosed from the
+      # job log and summary alone (the GDS_logs artifact is not always reachable).
+      # Per corner: the STA summary, the 30 worst violators, and the worst setup path
+      # (nom_slow) and hold path (nom_fast) with their full clock and data paths.
+      - name: Timing report (final STA)
+        if: success() || failure()
+        shell: bash
+        run: |
+          D=$(ls -d runs/wokwi/*-openroad-stapostpnr 2>/dev/null | tail -1)
+          [ -n "$D" ] || { echo "no STAPostPNR directory"; exit 0; }
+          first_path() { awk '/^Startpoint:/{n++} n==1' "$1" | grep -vE "^\s+\S+ \(net\)$|^\s*$" | head -${2:-160}; }
+          {
+            echo "### $D/summary.rpt"; cat "$D/summary.rpt" 2>/dev/null
+            for c in "$D"/nom_*; do
+              echo; echo "### $(basename $c): violators (30 worst)"
+              head -30 "$c/violator_list.rpt" 2>/dev/null
+              grep -hE "max slew|max cap|violation count" "$c"/*.rpt 2>/dev/null | head -10
+            done
+            echo; echo "### worst setup path, nom_slow"; first_path "$D"/nom_slow*/max.rpt 260
+            echo; echo "### worst hold path, nom_fast"; first_path "$D"/nom_fast*/min.rpt 160
+          } > timing_report.log
+          cat timing_report.log
+          { echo "<details><summary><h1>Timing report (final STA)</h1></summary><pre>"
+            head -400 timing_report.log; echo "</pre></details>"; } >> $GITHUB_STEP_SUMMARY
 
   precheck:
     needs: gds

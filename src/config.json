@@ -17,11 +17,24 @@
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
-  "CLOCK_PERIOD": 20,
+  "//": "25 ns = 40 MHz, accepted 23 Dec 2026: the lower fallback PD plan C2 allows",
+  "//": "(architecture 1.0: 50 MHz target, 48 or 40 MHz functionally the same). Runs at",
+  "//": "20 ns missed setup at nom_slow by 1.2-3.7 ns on SRAM A_DOUT -> main core; 48 MHz",
+  "//": "(20.83 ns) would not cover that. Run 51241207635 met 40 MHz (Fmax 41.9 MHz slow).",
+  "CLOCK_PERIOD": 25,
 
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
+  "//": "Hold margins 0.1 / 0.1 (were 0.1 / 0.05, then 0.15 / 0.15). At 0.15 / 0.15 (run",
+  "//": "51145821577) hold passed but for -0.01 ns at nom_fast, while 3 hold-delay cells",
+  "//": "(1.93 ns) sat on the one failing setup path (-0.59 ns at nom_slow).",
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
-  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.1,
+
+  "//": "Timing-driven global placement (PD plan R3/S6): A_DOUT is the main core's",
+  "//": "instruction register (no IR flops), and the critical path from it crossed the die",
+  "//": "through 17 long-wire repeaters (6.85 ns) in run 51145821577. Timing-driven",
+  "//": "placement weights those nets so the logic they reach is pulled towards the SRAM.",
+  "PL_TIMING_DRIVEN": true,
 
   "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",
   "RUN_LINTER": 1,
@@ -32,6 +45,116 @@
   "CLOCK_PORT": "clk",
 
   "//": "Configuration docs: https://librelane.readthedocs.io/en/latest/reference/configuration.html",
+
+  "//": "SRAM macro of main_ss (u_mcu.u_sram.u_mem): IHP RM_IHPSG13_1P_512x16_c2_bm_bist,",
+  "//": "236.8 x 191.34 um. GDS, LEF, CDL and Liberty come from the PDK (pdk_dir::). The",
+  "//": "Verilog header (vh) is the ports-only black box in verification/stubs/: the",
+  "//": "linter and synthesis read it in place of the behavioural model. Location in um",
+  "//": "on the placement grid (site 0.48, row 3.78) of the 8x4 die (1724.16 x 710.64).",
+  "//": "Bottom-left corner, orientation FS: signal pins up (towards the logic, PD plan S3),",
+  "//": "bit-cell array edge down. Raised two rows above the core edge (y 11.34, not 3.78)",
+  "//": "to leave a channel for the VPWR bar Project.ExtendPowerStripes draws under the",
+  "//": "array edge (PD plan F2). The step supports only this side for the bar: another",
+  "//": "orientation or a top-edge placement needs odb_stripes.py generalised first.",
+  "//": "Outline (3.36, 11.34)-(240.16, 202.68): the Magic DRC guard in gds.yaml uses it.",
+  "MACROS": {
+    "RM_IHPSG13_1P_512x16_c2_bm_bist": {
+      "instances": {
+        "u_mcu.u_sram.u_mem": {
+          "location": [3.36, 11.34],
+          "orientation": "FS"
+        }
+      },
+      "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_512x16_c2_bm_bist.gds"],
+      "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_512x16_c2_bm_bist.lef"],
+      "vh": ["dir::../verification/stubs/RM_IHPSG13_1P_512x16_c2_bm_bist.v"],
+      "spice": ["pdk_dir::libs.ref/sg13cmos5l_sram/cdl/RM_IHPSG13_1P_512x16_c2_bm_bist.cdl"],
+      "lib": {
+        "*_typ_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x16_c2_bm_bist_typ_1p20V_25C.lib"],
+        "*_slow_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x16_c2_bm_bist_slow_1p08V_125C.lib"],
+        "*_fast_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x16_c2_bm_bist_fast_1p32V_m55C.lib"]
+      }
+    }
+  },
+
+  "//": "Latch arrays (program store, configuration): STA reports every latch D pin with",
+  "//": "slack 0.000 (time borrowing). The resizer counts slack < margin as a violation,",
+  "//": "so with the default margins (0.05 / 0.025 ns) repair_timing chases ~4300 latch",
+  "//": "endpoints it can never improve and does not finish. Real violations are negative.",
+  "PL_RESIZER_SETUP_SLACK_MARGIN": 0,
+  "GRT_RESIZER_SETUP_SLACK_MARGIN": 0,
+
+  "//": "Clock nets: the gated clocks (every lgcp / pe_icg output) make ~2200 clock nets.",
+  "//": "With the default CTS_APPLY_NDR=half every one gets a 2x-spacing rule, global routing",
+  "//": "cannot clear the overflow and drops the rule one net per 50-iteration cycle.",
+  "CTS_APPLY_NDR": "none",
+
+  "//": "Power grid (PD plan S2, W1). The SRAM supply pins are Metal4 columns only and",
+  "//": "TopMetal1 is not available to user designs on sg13cmos5l, so LibreLane's macro grid",
+  "//": "has nothing to draw (PDN-0232/0233). src/pdn_cfg.tcl is LibreLane's PDN script",
+  "//": "without the macro grid; Project.ExtendPowerStripes (librelane_plugin_sram_pdn.py +",
+  "//": "odb_stripes.py, repo root) runs right after OpenROAD.GeneratePDN and connects the",
+  "//": "macro at its edges only: jogs + stubs at the signal-pin edge, one VPWR bar under",
+  "//": "the array edge for VDDARRAY!. Nothing is drawn inside the macro outline.",
+  "PDN_CFG": "dir::pdn_cfg.tcl",
+  "meta": {
+    "flow": "Classic",
+    "substituting_steps": { "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes" }
+  },
+  "SRAM_PDN_GAP": 2.0,
+  "SRAM_PDN_WIDTH": 2.1,
+  "SRAM_PDN_SPACING": 1.0,
+
+  "//": "SRAM supply pins: VDD! (periphery) and VDDARRAY! (array) to VPWR, VSS! to VGND.",
+  "PDN_MACRO_CONNECTIONS": [
+    "u_mcu.u_sram.u_mem VPWR VGND VDD! VSS!",
+    "u_mcu.u_sram.u_mem VPWR VGND VDDARRAY! VSS!"
+  ],
+
+  "//": "GeneratePDN runs its PSM check before ExtendPowerStripes has connected the macro,",
+  "//": "so it always reports the macro unconnected. Sign-off instead: check_pg.tcl on the",
+  "//": "final ODB (gds.yaml) and LVS.",
+  "ERROR_ON_PDN_VIOLATIONS": false,
+
+  "//": "Magic misreads the SRAM GDS unless IHP's flatten patterns are used",
+  "//": "(libs.tech/magic/read_sram_gds.tcl). The remaining Magic errors (Cnt.c) are inside",
+  "//": "the foundry macro; IHP's KLayout deck reports 0 on it. ERROR_ON_MAGIC_DRC is off",
+  "//": "only with the gds.yaml guard that fails if any marker lies outside the macro.",
+  "MAGIC_GDS_FLATGLOB": ["lvsres_*", "*_CELL_SUB", "VIA_M1_*", "VIA_M2_*", "RSC_*", "*_CELL_CORNER", "*_BITKIT_CORNER"],
+  "RUN_MAGIC_DRC": true,
+  "ERROR_ON_MAGIC_DRC": false,
+  "ERROR_ON_ILLEGAL_OVERLAPS": false,
+  "MAGIC_MACRO_STD_CELL_SOURCE": "PDK",
+  "MAGIC_EXT_ABSTRACT_CELLS": ["RM_IHPSG13_.*"],
+
+  "//": "Library cells for the clock gates and latch words (src/common/icg.v, lword.v):",
+  "//": "sg13cmos5l_lgcp_1 (integrated clock gate, known to CTS) and sg13cmos5l_dlhrq_1.",
+  "//": "Without it they synthesise as generic latch + and2, and the first full run had",
+  "//": "4-5 ns clock insertion delay and hold failures at every corner. Same behaviour;",
+  "//": "RTL simulation (test/Makefile) keeps the behavioural models.",
+  "VERILOG_DEFINES": ["PE_USE_CELLS"],
+
+  "//": "Setup repair after global routing: the first full run missed 20 ns at nom_slow",
+  "//": "(SRAM A_DOUT -> main core, PD plan S6) and nothing repaired it after routing.",
+  "RUN_POST_GRT_RESIZER_TIMING": true,
+
+  "//": "Design repair (max slew / max cap) again after global routing. Run 50015187231",
+  "//": "ended with max-slew and max-cap violations at all three corners on the routed",
+  "//": "layout, and setup at nom_slow fell from 'no violations' (post-GRT estimate) to",
+  "//": "43.2 MHz after detailed routing: slow edges on long nets are the likely cause.",
+  "RUN_POST_GRT_DESIGN_REPAIR": true,
+
+  "//": "Long nets: in run 50863167163 the worst setup path ended in an o21ai_1 driving",
+  "//": "0.372 pF (5.5 ns slew, 4.1 ns delay) that design repair had not seen, and the",
+  "//": "routed layout had 75 max-cap / 183 max-slew violations at nom_slow against 13 / 9",
+  "//": "found after global routing. A wire-length cap buffers long nets whatever the",
+  "//": "parasitic estimate says; larger margins leave room for estimate-to-route drift.",
+  "DESIGN_REPAIR_MAX_WIRE_LENGTH": 400,
+  "GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH": 400,
+  "DESIGN_REPAIR_MAX_SLEW_PCT": 30,
+  "DESIGN_REPAIR_MAX_CAP_PCT": 30,
+  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 20,
+  "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 20,
 
   "//": "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",
   "//": "!!! DO NOT CHANGE ANYTHING BELOW THIS POINT !!!",
