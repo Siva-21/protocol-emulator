@@ -16,6 +16,7 @@ the files of the same program and core.
     img.sections    [Section(block="sc0", kind="cfg", base=0x1010, words=[...]), ...]
     img.writes()    [(addr, data), ...] in load order (§8)
     img.meta        metadata dict (symbols, pins, config, ...) or {}
+    header_comments(img)   the comment header of each source file
 """
 
 import json
@@ -149,6 +150,21 @@ def load(src):
                   content=content, target_sc=target_sc, split01=split01, split23=split23,
                   word_count=word_count, meta_offset=meta_off, meta_length=meta_len, crc32=crc)
     return Image(header, sections, meta, name)
+
+
+def header_comments(img):
+    """The leading `;` comment block of every source file of the Image (the
+    program header, S-1 / U-1), one string per file, in the order assembled."""
+    out = []
+    for src in img.meta.get("sources", []):
+        path = Path(src["file"])
+        lines = []
+        for line in (path if path.is_absolute() else REPO / path).read_text().splitlines():
+            if not line.startswith(";"):
+                break
+            lines.append(line)
+        out.append("\n".join(lines))
+    return out
 
 
 def assemble_bytes(src, core=None):

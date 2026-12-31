@@ -11,7 +11,8 @@
 //   TX-2  while idle, and at the end of the stop bit(s), the line is 1
 //         unless that very clock is a new start edge                   (UT-C1)
 //
-// A failure prints "SVA FAIL" and counts in `errors` (checked by env/tb.py).
+// A failure counts in `errors` and in its own n_<assertion>; only the first
+// failure of each assertion in a test prints "SVA FAIL" (checked by env/tb.py).
 // -----------------------------------------------------------------------------
 
 `default_nettype none
@@ -28,7 +29,11 @@ module uart_tx_sva (
   logic [31:0] per   = 32'd1;
   logic [4:0]  nbits = 5'd10;
 
-  int errors = 0;
+  int errors = 0;                 // all failures, every assertion
+  // failures per assertion (reset by cocotb at the start of each test);
+  // only the first one of each is printed
+  int n_tx1_change_on_boundary = 0;
+  int n_tx2_idle_high = 0;
 
   wire        line = pads[sel];
   logic       line_q, active;
@@ -63,11 +68,11 @@ module uart_tx_sva (
 
   a_tx1_change_on_boundary: assert property (@(posedge clk) disable iff (!rst_n || !en)
       active && !boundary |-> !chg)
-    else begin errors++; $display("SVA FAIL %t uart_tx_sva TX-1 line changed inside bit %0d (clock %0d of %0d)", $time, bi, ph + 1, per); end
+    else begin errors++; n_tx1_change_on_boundary++; if (n_tx1_change_on_boundary == 1) $display("SVA FAIL %t uart_tx_sva TX-1 line changed inside bit %0d (clock %0d of %0d)", $time, bi, ph + 1, per); end
 
   a_tx2_idle_high: assert property (@(posedge clk) disable iff (!rst_n || !en)
       (!active || last) && !line |-> chg)
-    else begin errors++; $display("SVA FAIL %t uart_tx_sva TX-2 line low while idle / after the stop bit", $time); end
+    else begin errors++; n_tx2_idle_high++; if (n_tx2_idle_high == 1) $display("SVA FAIL %t uart_tx_sva TX-2 line low while idle / after the stop bit", $time); end
 
 endmodule
 

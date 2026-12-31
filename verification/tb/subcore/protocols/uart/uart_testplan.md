@@ -73,6 +73,7 @@ What a UART program must provide so the testbench can load and check it.
 | UT-C5 | With FIFO A never empty, the next start bit follows the last stop bit with no gap. | start-to-start time of back-to-back frames = frame length, to the clock |
 | UT-C6 | No other pad moves; `FA_OVR` never set. | `pads_sva` PAD-2; STATUS read in `tb.finish` |
 | UT-C7 | Baud: the configured bit period is within 1 % of the baud the header states (U-1), and the bit period measured on the pad equals the configured one (every edge within one clock of its bit boundary). | `stated_baud` + metadata; `BaudMeter` fits the bit period over all frames |
+| UT-C8 | FIFO A overflow: pushing 6 frames into the 4-word FIFO A without waiting keeps the first 4 (sent back to back, correct), drops the rest and sets `FA_OVR`; `CTRL.CLR_ERR` clears it. | directed test (pushes while the core is halted, so the result is exact); STATUS, LEVELS, `Scoreboard` |
 
 **UART RX**
 
@@ -86,6 +87,9 @@ What a UART program must provide so the testbench can load and check it.
 | UR-C6 | Break (line low for several frame times): data 0x00 + `FERR` word, then normal reception after the line returns to 1. | `Scoreboard` |
 | UR-C7 | The RX program drives no pad. `FB_OVR` is never set unless the test wants it. | `pads_sva` PAD-2; STATUS read in `tb.finish` |
 | UR-C8 | Baud: the configured bit period is within 1 % of the baud the header states (U-1). The receiver's actual sampling rate is checked through UR-C3. | `stated_baud` + metadata |
+| UR-C9 | Baud margin (characterization): the error at which reception breaks, each side, in 0.5 % steps from 3 %; must be beyond UR-C3's ±2.5 %, fail in a defined way (wrong data or FERR, no hang) and recover. Measured: **±5.5 %** decodes, ±6 % fails. | `test_uart_rx_margin` |
+| UR-C10 | Noise inside a frame: a glitch (up to 0.1 bit) away from the sample point of a data bit or of the stop bit does not change the word. A glitch on the sample point flips that bit: one sample per bit, no majority vote ([open point](README.md#open-points-for-the-software-owner)). | `Scoreboard` (`noisy` items) |
+| UR-C11 | FIFO B overflow: with nobody popping, 4 frames leave the first 2 words in FIFO B, drop the rest and set `FB_OVR`; `CTRL.CLR_ERR` clears it and reception goes on. | directed test; STATUS, LEVELS, `Scoreboard` |
 
 ## 5. Tests
 
@@ -96,10 +100,11 @@ more cases); directed tests make sure the corners are there on every seed.
 | Test | Kind | Variants | Stimulus | Checks |
 |---|---|---|---|---|
 | `test_uart_tx` | random | program × `sc0`/`sc1` × feed `burst` (FIFO A kept full), `slow` (FIFO A runs empty before every frame), `mixed` | frame format from those that fit `SA_CFG.N` (for N = 10: 8N1, 7E1, 7O1, 7N2 …), 8–60 frames, data with corners, idle before the first frame | UT-C1 to UT-C7 |
-| `test_uart_tx_directed` | directed | program × `sc0`/`sc1` × every format of a 10-bit frame (8N1, 7E1, 7O1, 7N2, 6E2, 6O2) | one frame from idle; 0, all ones, 0101…, 1010…, walking one, back to back; one frame after FIFO A ran empty | UT-C1 to UT-C7 |
+| `test_uart_tx_directed` | directed | program × `sc0`/`sc1` × every format of a 10-bit frame (8N1, 7E1, 7O1, 7N2, 6E2, 6O2) | FIFO A overflow first; one frame from idle; 0, all ones, 0101…, 1010…, walking one, back to back; one frame after FIFO A ran empty | UT-C1 to UT-C8 |
 | `test_uart_tx_split` | random data | — | chip file `i2c_multi_with_uart.s`: UART TX on `sc1` in states 8–15 while `sc0` runs the 24-state I2C controller in rows borrowed from `sc1`; 10–20 frames back to back | UT-C1 to UT-C7 |
-| `test_uart_rx` | random | program × `sc0`/`sc1` × stimulus `clean` (good frames only), `errors` (mixed in: stop bit 0, glitches, long low pulses, breaks) | baud error −2.5 %, +2.5 % or in between; jitter 0–0.08 bit; gaps back-to-back / short / long; 15–40 items | UR-C1 to UR-C8 |
-| `test_uart_rx_directed` | directed | program × `sc0`/`sc1` | data corners and walking one at the exact baud; 0, all ones, 0x01, 0x80 at −2.5 % and +2.5 %; framing error with 0 and all ones; glitch 0.3 bit; long pulse 0.8 bit; break of 2 frames; a good frame after each error | UR-C1 to UR-C8 |
+| `test_uart_rx` | random | program × `sc0`/`sc1` × stimulus `clean` (good frames only), `errors` (mixed in: stop bit 0, glitches, long low pulses, breaks, glitches inside frames) | baud error −2.5 %, +2.5 % or in between; jitter 0–0.08 bit; gaps back-to-back / short / long; 15–40 items | UR-C1 to UR-C8, UR-C10 |
+| `test_uart_rx_directed` | directed | program × `sc0`/`sc1` | FIFO B overflow first; data corners and walking one at the exact baud; 0, all ones, 0x01, 0x80 at −2.5 % and +2.5 %; framing error with 0 and all ones; glitch 0.3 bit; long pulse 0.8 bit; break of 2 frames; a good frame after each error; glitches early in d0, late in d7, early in the stop bit | UR-C1 to UR-C8, UR-C10, UR-C11 |
+| `test_uart_rx_margin` | characterization | program × `sc0`/`sc1` | 0x00, all ones, 0x55 at +3 % … +7 % and −3 % … −7 % until one fails; then frames at the exact baud | UR-C9 |
 
 ## 6. Coverage
 
@@ -111,7 +116,7 @@ Merged over seeds by `scripts/run_seeds.py` and listed in every run report.
 | | `feed` | burst, slow, mixed |
 | | `core` | sc0, sc1 |
 | | `data` | zero, ones, other |
-| `uart_rx` | `kind` | frame, ferr, glitch, long, break |
+| `uart_rx` | `kind` | frame, ferr, glitch, long, break, noisy |
 | | `baud_err` | −2.5 %, inside, +2.5 % |
 | | `jitter` | none, some |
 | | `gap` | back_to_back, short, long |
@@ -122,6 +127,9 @@ Merged over seeds by `scripts/run_seeds.py` and listed in every run report.
 
 | Item | Why |
 |---|---|
-| FIFO B overflow (UR-C7 "unless the test wants it") | test to be written |
 | TX with `T1_FRAC` ≠ 0 | no program uses it; the baud meter handles it, the TX-1 SVA is off then |
 | RX formats other than 8N1 | open point with the software owner ([README](README.md#open-points-for-the-software-owner)) |
+| Other bauds | no program; each would run through every test once added to the program list |
+| RX in a split or chip file | no example (split loading is tested with UART TX) |
+| HALT / soft reset in the middle of a frame | control path, not protocol; low value |
+| Start-glitch boundary to the clock (UR-C4) | the tests stay a few clocks away from half a bit on purpose |

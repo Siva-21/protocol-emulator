@@ -12,10 +12,11 @@ data LSB first, optional parity, 1 or 2 stop bits of 1.
 import random
 import re
 from dataclasses import dataclass
-from pathlib import Path
 
 from cocotb.triggers import Edge, FallingEdge, RisingEdge, Timer
 from cocotb.utils import get_sim_time
+
+from env.image import header_comments
 
 
 PSC_DIV = {0: 1, 1: 16, 2: 256, 3: 4096}
@@ -81,18 +82,12 @@ def bit_clocks(cfg):
     return (cfg["T1_PER"] + 1 + cfg.get("T1_FRAC", 0) / 256) * psc
 
 
-def stated_baud(img, repo):
+def stated_baud(img):
     """The baud stated in the header comment of the program (U-1: "...115200 baud"),
     from the first source file of the Image that states one (a chip file includes
     the UART program). None if no source states it."""
-    for src in img.meta.get("sources", []):
-        path = Path(src["file"])
-        header = []
-        for line in (path if path.is_absolute() else repo / path).read_text().splitlines():
-            if not line.startswith(";"):
-                break
-            header.append(line)
-        m = re.search(r"(\d+)\s*baud", "\n".join(header))
+    for header in header_comments(img):
+        m = re.search(r"(\d+)\s*baud", header)
         if m:
             return int(m.group(1))
     return None
@@ -140,10 +135,11 @@ class Driver:
             await wait_ns(t)
         self.pads.drive(self.pad, 1)
 
-    async def frame(self, word, nbits, baud_err=0.0, jitter=0.0):
+    async def frame(self, word, nbits, baud_err=0.0, jitter=0.0, glitch=None):
         """Send nbits of word (bit 0 first) and return to idle. The bit period is
         bit_ns * (1 + baud_err); every edge after the start edge moves by up to
-        +-jitter bits."""
+        +-jitter bits. glitch = (bit, at, width): the line is inverted for `width`
+        bits from `at` bits into bit number `bit` (noise inside a frame)."""
         bit = self.bit_ns * (1 + baud_err)
         bits = [(word >> i) & 1 for i in range(nbits)]
         edges = [0.0]                                   # start of each run of equal bits
@@ -153,7 +149,17 @@ class Driver:
                 edges.append(i * bit + random.uniform(-jitter, jitter) * bit)
                 levels.append(bits[i])
         edges.append(nbits * bit)
-        await self._segments([(lv, edges[k + 1] - edges[k]) for k, lv in enumerate(levels)])
+        segs = [(lv, edges[k], edges[k + 1]) for k, lv in enumerate(levels)]
+        if glitch:
+            k, at, width = glitch
+            g0, g1 = (k + at) * bit, (k + at + width) * bit
+            cut = []
+            for lv, t0, t1 in segs:                     # split the run(s) the glitch falls in
+                for a, b in ((t0, min(t1, g0)), (max(t0, g0), min(t1, g1)), (max(t0, g1), t1)):
+                    if b > a:
+                        cut.append((lv ^ (g0 <= a < g1), a, b))
+            segs = cut
+        await self._segments([(lv, t1 - t0) for lv, t0, t1 in segs])
 
     async def pulse(self, low_ns):
         """Line low for low_ns (a glitch, or a break when long), then idle."""
