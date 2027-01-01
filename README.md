@@ -122,9 +122,10 @@ Hardening output: `runs/wokwi/`, the submission (GDS, netlist) in
 ## GitHub checks
 
 These run on every push (and so on every PR branch); all must be green before merging.
-`test` and `gds` skip their heavy jobs when a push changes no design or flow files
-("Skipped" counts as passing; on `main` they always run), and a newer push cancels
-their older run on the same branch. Details: [docs/WORKFLOWS.md](docs/WORKFLOWS.md#github-checks).
+`gds` hardens only when a push changes RTL or a physical-design input (also on
+`main`); `test` skips when a push changes no design or flow files (on `main` it
+always runs). "Skipped" counts as passing, and a newer push cancels the older run
+on the same branch. Details: [docs/WORKFLOWS.md](docs/WORKFLOWS.md#github-checks).
 
 | Workflow | What it checks |
 |---|---|
