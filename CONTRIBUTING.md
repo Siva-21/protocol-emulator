@@ -125,8 +125,9 @@ git push -u origin feature/i2c-controller        # after a rebase of a pushed br
    incl. precheck and gate-level test; see [README.md](README.md#github-checks)),
    and at least one approval is required before merging. Details:
    [docs/WORKFLOWS.md](docs/WORKFLOWS.md#github-checks).
-   - `test` and `gds` skip their heavy jobs when a push changes no design or flow
-     files (always run on `main`); **"Skipped" counts as passing**.
+   - `gds` (hardening, about 2 h) runs only when a push changes RTL or a
+     physical-design input, also on `main`; `test` skips without design or flow
+     changes (always runs on `main`). **"Skipped" counts as passing**.
    - A newer push to your branch cancels the still-running `test` / `gds` run of
      the older one; only the latest push counts.
    - `scripts/check_rtl_frontend.sh` fails on any `*.v` / `*.sv` under `src/` that

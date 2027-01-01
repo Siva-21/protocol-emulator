@@ -10,8 +10,12 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  # Did this push touch the design or its flow? Heavy jobs below skip otherwise
-  # (a skipped job counts as passing). On main and on manual runs they always run.
+  # Did this push change what gets hardened? Only then do the heavy jobs below run
+  # (a skipped job counts as passing), on every branch including main; a manual
+  # "Run workflow" always runs them. "design" = the RTL plus the physical-design
+  # inputs of the flow, nothing else: verification, test/, scripts other than the
+  # one this workflow runs, docs, software and other workflows do not trigger it.
+  # A new file the flow reads (e.g. another LibreLane plugin) must be added here.
   changes:
     runs-on: ubuntu-24.04
     outputs:
@@ -26,21 +30,25 @@ jobs:
         with:
           filters: |
             design:
-              - 'src/**'
-              - 'test/**'
+              # RTL (info.yaml source_files are all under src/)
+              - 'src/**/*.v'
+              - 'src/**/*.sv'
               - 'info.yaml'
-              - 'scripts/**'
-              - 'verification/docker/**'
+              # physical design: LibreLane config, PDN script, SRAM black box,
+              # LibreLane plugin and its helper, the sign-off scripts run below
+              - 'src/config.json'
+              - 'src/*.tcl'
               - 'verification/stubs/**'
               - 'librelane_plugin_*.py'
               - 'odb_stripes.py'
               - 'check_pg.tcl'
-              - '.github/workflows/**'
+              - 'scripts/magic_drc_split.py'
+              - '.github/workflows/gds.yaml'
 
   # precheck, gl_test and viewer need gds, so they are skipped with it.
   gds:
     needs: changes
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || needs.changes.outputs.design == 'true'
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.design == 'true'
     runs-on: ubuntu-24.04
     steps:
       - name: checkout repo

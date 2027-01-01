@@ -139,11 +139,21 @@ verilator --lint-only -Wall --top-module <block> $(sed 's/#.*//' src/<block>/<bl
    runs of its branch's pushes (no separate `pull_request` runs).
    Details: [Scripts and workflows](#scripts-and-workflows).
 2. **Skip rule (`test`, `gds`):** a first job, *changes*, checks which paths the
-   push changed. The heavy jobs (*test*; *gds* and with it *precheck*, *gl_test*,
-   *viewer*) run only if it touched `src/**`, `test/**`, `info.yaml`,
-   `scripts/**`, `verification/docker/**` or `.github/workflows/**`, and always
-   on `main`. A docs-only push therefore finishes in a minute. **"Skipped" counts
-   as passing** for required checks. `rtl-checks` and `docs` always run. (No
+   push changed, and the heavy jobs run only if it touched their inputs:
+   - *gds* (and with it *precheck*, *gl_test*, *viewer*, about 2 h): only **RTL
+     and physical-design inputs**: `src/**/*.v`, `src/**/*.sv`, `info.yaml`,
+     `src/config.json`, `src/*.tcl`, `verification/stubs/**`,
+     `librelane_plugin_*.py`, `odb_stripes.py`, `check_pg.tcl`,
+     `scripts/magic_drc_split.py`, `.github/workflows/gds.yaml`. This holds on
+     `main` too, so a verification, test, script, docs or software change (also
+     its merge) does not re-harden. Add any new file the flow reads to the list
+     in `gds.yaml`.
+   - *test*: `src/**`, `test/**`, `info.yaml`, `scripts/**`,
+     `verification/docker/**` or `.github/workflows/**`, and always on `main`.
+
+   On a branch the filter compares against its merge-base with `main`, so once a
+   branch has changed RTL, every later push to it runs *gds* as well.
+   **"Skipped" counts as passing** for required checks. `rtl-checks` and `docs` always run. (No
    workflow-level `paths:` filter on purpose: a workflow that never starts never
    reports, and a required check would wait forever.) A manual *Run workflow*
    (Actions → `test` / `gds` → *Run workflow*) always runs the full jobs.
@@ -490,8 +500,8 @@ systemd-inhibit --what=sleep:handle-lid-switch --why="local hardening" \
 
 ### Real top: `gds` workflow
 
-1. Runs on **every push** that touches the design or its flow (always on `main`;
-   see the [skip rule](#github-checks)): *gds* (LibreLane via `tt-gds-action`,
+1. Runs on **every push that changes RTL or a physical-design input**, on any
+   branch including `main` (see the [skip rule](#github-checks)): *gds* (LibreLane via `tt-gds-action`,
    `ihp-sg13cmos5l`), then *precheck*, *gl_test* and *viewer* in parallel. A newer
    push to the same branch cancels the running one.
    Expect about the local runtime (an hour or more for 8x4).
@@ -561,7 +571,7 @@ this branch, never open a PR from it; delete it afterwards.**
 | `rtl-checks` | push, manual | frontend (yowasp-yosys 0.69), lint (Verilator), block-area (job summary) |
 | `test` | push, manual; skipped without design changes (not on `main`) | top-level cocotb test (Verilator, RTL); artifact `test-results` |
 | `docs` | push, manual | TT datasheet from `docs/info.md` |
-| `gds` | push, manual; skipped without design changes (not on `main`) | gds → precheck, gl_test, viewer (GitHub Pages) |
+| `gds` | push, manual; skipped without RTL / physical-design changes (also on `main`) | gds → precheck, gl_test, viewer (GitHub Pages) |
 | `fpga` | manual only (push disabled) | TT template FPGA bitstream, not used |
 
 ## Not yet available
