@@ -5,6 +5,7 @@
 #   make SEED=7                            reproduce a run
 #   make PROGRAM=software/.../my_uart.s TEST=test_uart_tx    one program instead of the list
 #   make WAVES=1                           dump.fst (run `make clean` first when switching)
+#   make SVA=continue TEST=... SEED=...    do not stop at the first SVA failure (debug)
 #   python3 scripts/run_seeds.py --seeds 20       many seeds in parallel + coverage
 #
 # Every `make` ends with a summary report in verification/reports/tb_subcore/
@@ -40,6 +41,9 @@ endif
 ifdef PROGRAM
 export PROGRAM
 endif
+ifdef SVA
+export SVA
+endif
 export PROTO_ASM := $(REPO)/software/proto_asm/build/proto-asm
 export OUT_DIR ?= $(CURDIR)/sim_build/out
 
@@ -53,7 +57,7 @@ endif
 include $(shell cocotb-config --makefiles)/Makefile.sim
 
 # `make` = cocotb's `sim`, then the report whatever the result
-RUN_CMD = make$(if $(TEST), TEST='$(TEST)')$(if $(SEED), SEED=$(SEED))$(if $(PROGRAM), PROGRAM=$(PROGRAM))
+RUN_CMD = make$(if $(TEST), TEST='$(TEST)')$(if $(SEED), SEED=$(SEED))$(if $(PROGRAM), PROGRAM=$(PROGRAM))$(if $(SVA), SVA=$(SVA))
 .DEFAULT_GOAL := run
 run:
 	@start=$$(date +%s); $(MAKE) --no-print-directory sim; status=$$?; \

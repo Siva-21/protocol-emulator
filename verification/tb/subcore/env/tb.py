@@ -12,16 +12,22 @@ Pieces (all reached from tb):
     tb.sc0/sc1  the main core's view of one sub-core window: ctrl, status,
                 levels, push_a, pop_b, mailbox
     tb.pads     pads by name ("ui3", "uo2", "uio5"): drive, release, level, probe
-    tb.sva      the bound SVA modules (u_*_sva); finish() fails on any failure
+    tb.sva      the bound SVA modules (u_*_sva). Each assertion prints only its first
+                failure in a test. SVA=stop (default): the first failure ends the
+                test (SvaFailure); SVA=continue: the test runs on and finish()
+                fails with a count per assertion
 """
 
+import contextlib
 import logging
 import os
+import re
 from pathlib import Path
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles, Lock, RisingEdge, Timer
+from cocotb.triggers import ClockCycles, Edge, Lock, RisingEdge, Timer
+from cocotb.utils import get_sim_time
 
 
 CLK_NS = 20                                   # 50 MHz, the clock the programs assume
@@ -51,6 +57,11 @@ def pad_index(name):
             if k < 8:
                 return base + k
     raise ValueError(f"unknown pad {name!r}")
+
+
+def _pad_name(i):
+    """Inverse of pad_index."""
+    return f"ui{i}" if i < 8 else f"uo{i - 8}" if i < 16 else f"uio{i - 16}"
 
 
 def out_pad_index(name):
@@ -116,10 +127,14 @@ class Window:
         v = await self.bus.read(self.base + LEVELS)
         return dict(fa=v & 0xF, fb=(v >> 4) & 0xF, fb_tag=(v >> 8) & 1)
 
-    async def push_a(self, word, tag=False):
-        """Push one word into FIFO A, waiting (polling LEVELS) until there is space."""
+    async def push_a(self, word, tag=False, limit_ns=2e6):
+        """Push one word into FIFO A, waiting (polling LEVELS) until there is space;
+        fails after limit_ns without space (the core stopped taking words)."""
+        t0 = get_sim_time("ns")
         while (await self.levels())["fa"] >= FA_DEPTH:
-            pass
+            if get_sim_time("ns") - t0 > limit_ns:
+                raise AssertionError(f"{self.name}: FIFO A full for {limit_ns / 1e6:.0f} ms, "
+                                     f"core status {await self.status()}")
         await self.bus.write(self.base + (FA_PUSH_TAG if tag else FA_PUSH), word)
 
     async def pop_b(self):
@@ -191,6 +206,10 @@ class Pads:
         return self.probes[name]
 
 
+class SvaFailure(AssertionError):
+    """A bound assertion failed (env/tb.py ends the test on the first one)."""
+
+
 class SubcoreTB:
     def __init__(self, dut):
         self.dut = dut
@@ -208,8 +227,15 @@ class SubcoreTB:
         # only its own failures.
         self.sva = [h for h in dut if h._name.startswith("u_") and h._name.endswith("_sva")]
         self.sva_base = {s._name: int(s.errors.value) for s in self.sva}
+        self.sva_expected = set()
+        self.sva_mode = os.environ.get("SVA", "stop")
+        assert self.sva_mode in ("stop", "continue"), f"SVA={self.sva_mode}: use stop or continue"
+        self.sva_first = {}                      # (module, assertion) -> time of its first failure
         for s in self.sva:
             s.en.value = 0
+            for c in self._counters(s):
+                c.value = 0                      # so the first failure in this test prints
+                cocotb.start_soon(self._watch_sva(s, c))
         self.coverage = []
         self.img = None
 
@@ -273,13 +299,73 @@ class SubcoreTB:
             assert not (await self.window(c).status())["halted"], f"{c} did not start"
 
     def _quiet(self, img):
-        """PAD-2: every output pad that no program output names must stay released."""
-        used = {p["pad"] for c in img.cores() for p in img.pins(c).values() if "pad" in p}
+        """PAD-2: every output pad that no program output names must stay released.
+        A pin entry names one pad, or `count` pads from it (SA taps); an output
+        with no pad (`pad: None`) uses none."""
+        used = set()
+        for c in img.cores() or ["sc0"]:
+            for p in img.pins(c).values():
+                if p.get("pad"):
+                    k = pad_index(p["pad"])
+                    used.update(_pad_name(k + i) for i in range(p.get("count", 1)))
         mask = 0x7FFF
         for name in used:
             mask &= ~(1 << out_pad_index(name))
         self.dut.u_pads_sva.quiet.value = mask
         self.dut.u_pads_sva.en.value = 1
+
+    @staticmethod
+    def _counters(s):
+        """The per-assertion failure counters n_<assertion> of a module."""
+        return [h for h in s if h._name.startswith("n_")]
+
+    @staticmethod
+    def _label(c):
+        """n_pad1_no_contention -> PAD-1 (pad1_no_contention)."""
+        name = c._name[2:]
+        m = re.match(r"([a-z0-9]*?[a-z])(\d)(?:_|$)", name)
+        return f"{m.group(1).upper()}-{m.group(2)} ({name})" if m else name
+
+    async def _watch_sva(self, s, c):
+        """The first failure of one assertion in this test: record its time, and
+        with SVA=stop end the test (an exception in this task fails the running
+        test). The 'SVA FAIL' line printed just before says why. Failures
+        inside expect_sva() are ignored."""
+        while True:
+            await Edge(c)
+            if s._name in self.sva_expected or int(c.value) == 0:
+                continue
+            self.sva_first.setdefault((s._name, c._name), get_sim_time("ns"))
+            if self.sva_mode == "stop":
+                raise SvaFailure(f"{self._label(c)} in {s._name} failed at {get_sim_time('ns'):.0f} ns "
+                                 f"(see the 'SVA FAIL' line above; SVA=continue runs on)")
+            return
+
+    def sva_report(self):
+        """One line per assertion that failed in this test: count and first time."""
+        out = []
+        for s in self.sva:
+            for c in self._counters(s):
+                n = int(c.value)
+                if n and (s._name, c._name) in self.sva_first:
+                    out.append(f"{self._label(c)}: {n} failure(s), first at "
+                               f"{self.sva_first[(s._name, c._name)]:.0f} ns")
+        return out
+
+    @contextlib.contextmanager
+    def expect_sva(self, name):
+        """Failures of assertion module `name` (e.g. "u_pads_sva") are expected in
+        this block (a self-check of the checker); they do not end the test and
+        are not counted afterwards."""
+        self.sva_expected.add(name)
+        try:
+            yield
+        finally:
+            self.sva_expected.discard(name)
+            s = getattr(self.dut, name)
+            self.sva_base[name] = int(s.errors.value)
+            for c in self._counters(s):
+                c.value = 0
 
     def sva_errors(self):
         """SVA failures in this test, over every assertion module."""
@@ -295,7 +381,7 @@ class SubcoreTB:
                 if st[flag] and flag not in allow:
                     errors.append(f"{c} STATUS.{flag.upper()} set")
         if self.sva_errors():
-            errors.append(f"{self.sva_errors()} SVA failure(s), see 'SVA FAIL' in the log")
+            errors.append("SVA: " + "; ".join(self.sva_report() or [f"{self.sva_errors()} failure(s)"]))
         for cov in self.coverage:
             cov.write(os.environ.get("OUT_DIR", "."))
         assert not errors, "; ".join(errors)

@@ -82,8 +82,8 @@ async def test_bus(dut):
 async def test_load(dut, core, same_clock):
     """The loader brings a program up on either sub-core (CTRL.RUN or run_i)
     and the output pad shows the idle level; HALT stops it again. Also checks
-    that an SVA failure reaches finish(): PAD-2 must fire when the program's
-    own pad is declared unused."""
+    that the SVA checkers work: PAD-2 must fire when the program's own pad is
+    declared unused (inside tb.expect_sva, so it does not end the test)."""
     tb = SubcoreTB(dut)
     img = image.assemble(PROGRAM, core=core)
     await tb.load(img, start=False)
@@ -94,12 +94,12 @@ async def test_load(dut, core, same_clock):
 
     sva = dut.u_pads_sva
     tb.log.info("self-check: the next PAD-2 'SVA FAIL' lines are expected")
-    sva.quiet.value = int(sva.quiet.value) | (1 << out_pad_index(pad))
-    await tb.cycles(5)
-    assert tb.sva_errors() > 0, "PAD-2 did not fire on a driven pad marked unused"
-    sva.quiet.value = int(sva.quiet.value) & ~(1 << out_pad_index(pad))
-    await tb.cycles(2)
-    tb.sva_base[sva._name] = int(sva.errors.value)          # expected failures, not counted
+    with tb.expect_sva(sva._name):
+        sva.quiet.value = int(sva.quiet.value) | (1 << out_pad_index(pad))
+        await tb.cycles(5)
+        assert tb.sva_errors() > 0, "PAD-2 did not fire on a driven pad marked unused"
+        sva.quiet.value = int(sva.quiet.value) & ~(1 << out_pad_index(pad))
+        await tb.cycles(2)
 
     await tb.window(core).ctrl(HALT)
     assert (await tb.window(core).status())["halted"]

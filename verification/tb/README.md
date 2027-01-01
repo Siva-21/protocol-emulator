@@ -16,4 +16,4 @@ tb/<block>/
 
 | Testbench | Purpose | Status |
 |---|---|---|
-| [subcore/](subcore/README.md) | sub-core + pin layer + prescaler running protocol programs; checks protocol behaviour at the pads (not the one-block layout above) | environment built; UART TX and RX tests (random and directed, sc0/sc1, split) passing; no open findings |
+| [subcore/](subcore/README.md) | sub-core + pin layer + prescaler running protocol programs; checks protocol behaviour at the pads (not the one-block layout above) | environment built; all 13 example programs tested (UART, SPI, I2C, JTAG, SWD, NEC IR, quadrature, 8080, USB LS TX); random and directed tests pass except those showing open findings in the programs (software owner, listed in subcore/README.md) |

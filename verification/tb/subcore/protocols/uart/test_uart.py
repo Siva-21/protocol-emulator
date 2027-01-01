@@ -5,6 +5,7 @@
     test_uart_tx_split     UART TX on sc1 next to a 24-state program on sc0 (chip file)
     test_uart_rx           random:   program x sub-core x stimulus
     test_uart_rx_directed  directed: program x sub-core
+    test_uart_rx_margin    characterization: baud error until reception breaks
 
 Random tests draw data, lengths, timing and errors from the seed (RANDOM_SEED,
 or SEED= in make); directed tests send a fixed list. Both go through the same
@@ -19,8 +20,9 @@ from cocotb.triggers import with_timeout
 
 from env import image
 from env.coverage import Coverage
+from env.data import data_bin, data_corners, data_value
 from env.scoreboard import Scoreboard
-from env.tb import CLK_NS, SubcoreTB, pad_index, programs
+from env.tb import CLK_NS, CLR_ERR, FA_DEPTH, FA_PUSH, FB_DEPTH, SubcoreTB, pad_index, programs
 from uart import BaudMeter, Driver, Format, Monitor, bit_clocks, formats_for, stated_baud
 
 TX_PROGRAMS = programs({"uart_tx": "software/proto_asm/examples/uart_tx.s"})
@@ -33,24 +35,6 @@ SPLIT_CHIP = "software/proto_asm/examples/i2c_multi_with_uart.s"
 BAUD_TOL = 0.01         # configured bit period within 1 % of the stated baud (UT-C7, UR-C8)
 
 
-def data_value(width):
-    """Random data with the corners over-weighted."""
-    ones = (1 << width) - 1
-    v = random.choice(["zero", "ones", "alt", "rand", "rand", "rand"])
-    return {"zero": 0, "ones": ones, "alt": 0x5555 & ones, "rand": random.randint(0, ones)}[v]
-
-
-def data_corners(width):
-    """Directed data: 0, all ones, 0101.., 1010.., then a walking one."""
-    ones = (1 << width) - 1
-    return [0, ones, 0x5555 & ones, 0xAAAA & ones] + [1 << i for i in range(width)]
-
-
-def data_bin(v, width):
-    ones = (1 << width) - 1
-    return "zero" if v == 0 else "ones" if v == ones else "other"
-
-
 def tx_pad(img, core):
     """The TX output: `name=TX` if the program names it, else its one output."""
     outs = [p for p in img.pins(core).values() if "pad" in p]
@@ -61,7 +45,7 @@ def tx_pad(img, core):
 
 def check_stated_baud(tb, img, bit):
     """UT-C7 / UR-C8: the configured bit period gives the baud the header states."""
-    baud = stated_baud(img, image.REPO)
+    baud = stated_baud(img)
     assert baud, f"U-1: {img.name} states no baud in its header (e.g. '; UART TX, 8N1, 115200 baud')"
     nominal = 1e9 / baud
     err = bit * CLK_NS / nominal - 1
@@ -70,6 +54,13 @@ def check_stated_baud(tb, img, bit):
     assert abs(err) <= BAUD_TOL, \
         f"configured bit period {bit:.2f} clocks is {100 * err:+.2f} % off the stated {baud} baud"
     return baud
+
+
+async def clear_errors(win):
+    """CTRL.CLR_ERR clears FA_OVR / FB_OVR (UT-C8, UR-C11)."""
+    await win.ctrl(CLR_ERR)
+    st = await win.status()
+    assert not (st["fa_ovr"] or st["fb_ovr"]), "CTRL.CLR_ERR did not clear the error flags"
 
 
 async def wait_empty(tb, sb, limit_clocks, step_clocks):
@@ -117,7 +108,8 @@ class Tx:
         self.sb.got(word)
         self.starts.append(t0)
 
-    async def start(self):
+    async def start(self, before_run=None):
+        """Load, arm the checkers, run before_run (the core still halted), start."""
         tb, img = self.tb, self.img
         tb.log.info("TX %s on %s, pad %s, %s, %.2f clocks/bit", img.name, self.core, self.pad,
                     self.fmt.name, self.bit)
@@ -133,8 +125,26 @@ class Tx:
         self.meter = BaudMeter(probe)
         cocotb.start_soon(self.meter.run())
         cocotb.start_soon(Monitor(probe, self.nbits, self.bit * CLK_NS, self._on_frame).run())
-        await tb.start(img.cores() if self.chip else [self.core])
         self.win = tb.window(self.core)
+        if before_run:
+            await before_run()
+        await tb.start(img.cores() if self.chip else [self.core])
+
+    async def overflow_a(self, datas):
+        """UT-C8, while the core is halted: push more frames than FIFO A holds,
+        without waiting for space. FIFO A keeps the first FA_DEPTH, the rest are
+        dropped and STATUS.FA_OVR is set; the kept ones go out back to back."""
+        for d in datas:
+            await self.tb.bus.write(self.win.base + FA_PUSH, self.fmt.build(d))
+        st, lv = await self.win.status(), await self.win.levels()
+        assert st["fa_ovr"], "UT-C8: FA_OVR not set after pushing into a full FIFO A"
+        assert lv["fa"] == FA_DEPTH, f"UT-C8: FIFO A holds {lv['fa']} words, not {FA_DEPTH}"
+        for i, d in enumerate(datas[:FA_DEPTH]):
+            if i:
+                self.b2b.append(self.sent)
+            self.sent += 1
+            self.cov.hit("data", data_bin(d, self.fmt.data))
+            self.sb.expect(self.fmt.build(d))
 
     async def send(self, data, gap=0, back_to_back=False):
         """Wait `gap` clocks, then push one frame. back_to_back: it must start
@@ -193,15 +203,19 @@ async def test_uart_tx(dut, prog, core, feed):
 @cocotb.test()
 @cocotb.parametrize(prog=TX_PROGRAMS, core=CORES, fmt=[cocotb.Param(f, name=f.name) for f in formats_for(10)])
 async def test_uart_tx_directed(dut, prog, core, fmt):
-    """Directed, per frame format: one frame from idle; the data corners and a
-    walking one back to back; one frame after FIFO A ran empty (UT-C1 to UT-C7).
+    """Directed, per frame format: 6 frames pushed into FIFO A while the core is
+    halted (4 kept, FA_OVR, then cleared); one frame from idle; the data corners
+    and a walking one back to back; one frame after FIFO A ran empty (UT-C1 to UT-C8).
     Formats are those of a 10-bit frame (the example's SA_CFG.N); a program with
     another frame length is skipped."""
     tx = Tx(dut, prog, core, fmt=fmt)
     if fmt.bits != tx.nbits:
         tx.tb.log.info("SKIP: %s is not a %d-bit frame", fmt.name, tx.nbits)
         return
-    await tx.start()
+    ones = (1 << fmt.data) - 1
+    await tx.start(before_run=lambda: tx.overflow_a([v & ones for v in (0x11, 0x22, 0x33, 0x44, 0x55, 0x66)]))
+    await wait_empty(tx.tb, tx.sb, int(8 * tx.frame), int(tx.bit))
+    await clear_errors(tx.win)                                  # UT-C8
     await tx.tb.cycles(int(2 * tx.bit))
     await tx.send(0)                                            # alone, from idle
     await tx.tb.cycles(int(2 * tx.frame))
@@ -230,7 +244,7 @@ class Rx:
     """One UART RX run: a remote transmitter (Driver) drives the RX pad; the
     testbench as main core pops FIFO B; the scoreboard compares (word, tagged)."""
 
-    KINDS = ["frame", "ferr", "glitch", "long", "break"]
+    KINDS = ["frame", "ferr", "glitch", "long", "break", "noisy"]
 
     def __init__(self, dut, prog, core):
         self.tb = tb = SubcoreTB(dut)
@@ -256,24 +270,29 @@ class Rx:
         tb.coverage.append(self.cov)
         self.sb = Scoreboard("uart_rx", fmt=lambda it: f"{'MARK ' if it[1] else ''}0x{it[0]:04X}")
 
-    async def start(self):
+    async def start(self, drain=True):
+        """Load and start; drain=False: nobody pops FIFO B until start_drain()."""
         tb = self.tb
         tb.log.info("RX %s on %s, pad %s, %s, %.2f clocks/bit", self.img.name, self.core, self.pad,
                     self.fmt.name, self.bit)
         await tb.load(self.img)
         self.win = tb.window(self.core)
         self.drv = Driver(tb.pads, self.pad, self.bit_ns)
+        if drain:
+            self.start_drain()
+        await self.drv.idle(2 * self.bit_ns)
+
+    def start_drain(self):
         self.draining = True
 
         async def drain():                                      # the main core, popping FIFO B
             while self.draining:
                 item = await self.win.pop_b()
                 if item is None:
-                    await tb.cycles(random.randint(1, int(2 * self.bit)))
+                    await self.tb.cycles(random.randint(1, int(2 * self.bit)))
                 else:
                     self.sb.got(item)
         self.drainer = cocotb.start_soon(drain())
-        await self.drv.idle(2 * self.bit_ns)
 
     async def send(self, kind, data=0, baud_err=0.0, jitter=0.0, gap="back_to_back", low=None):
         """One item on the line, then an idle gap. low: pulse length in bits for
@@ -301,6 +320,14 @@ class Rx:
             sb.expect(((1 << self.width) - 1, False))
             await drv.pulse(t)
             rest = (fmt.bits + 0.5) * bit_ns - t
+        elif kind == "noisy":                                   # UR-C10: a glitch away from the sample point
+            self.cov.hit("data", data_bin(data, self.width))
+            sb.expect((data, False))
+            k = random.randint(1, fmt.bits - 1)                 # a data bit or the stop bit
+            at = random.uniform(0.05, 0.3) if k == fmt.bits - 1 or random.random() < 0.5 else random.uniform(0.6, 0.85)
+            g = low or (k, at, random.uniform(CLK_NS / bit_ns, 0.1))
+            await drv.frame(fmt.build(data), fmt.bits, glitch=g)
+            rest = 0
         else:                                                   # UR-C6: break
             sb.expect((0, False))
             sb.expect((self.ferr, True))
@@ -325,13 +352,13 @@ class Rx:
 @cocotb.parametrize(prog=RX_PROGRAMS, core=CORES, stimulus=["clean", "errors"])
 async def test_uart_rx(dut, prog, core, stimulus):
     """Random: frames with baud error, jitter and gaps and, for `errors`, framing
-    errors, glitches, long pulses and breaks; FIFO B must hold exactly the
-    expected words (UR-C1 to UR-C8)."""
+    errors, glitches, long pulses, breaks and glitches inside frames; FIFO B must
+    hold exactly the expected words (UR-C1 to UR-C10)."""
     rx = Rx(dut, prog, core)
     baud_err = random.choice([-0.025, 0.025, random.uniform(-0.025, 0.025)])
     jitter = random.choice([0.0, random.uniform(0.0, 0.08)])
     nitems = random.randint(15, 40)
-    kinds = ["frame"] if stimulus == "clean" else ["frame", "frame", "ferr", "glitch", "long", "break"]
+    kinds = ["frame"] if stimulus == "clean" else ["frame", "frame", "ferr", "glitch", "long", "break", "noisy"]
     rx.tb.log.info("baud error %+.2f %%, jitter %.3f bit, %d items", 100 * baud_err, jitter, nitems)
     await rx.start()
     for _ in range(nitems):
@@ -345,10 +372,21 @@ async def test_uart_rx(dut, prog, core, stimulus):
 async def test_uart_rx_directed(dut, prog, core):
     """Directed: the data corners and a walking one back to back at the exact
     baud; the worst data at -2.5 % and +2.5 %; each error case once with fixed
-    lengths, each followed by a good frame (UR-C1 to UR-C8)."""
+    lengths, each followed by a good frame; glitches inside a data bit and the
+    stop bit; FIFO B overflow while nobody pops, then cleared (UR-C1 to UR-C11)."""
     rx = Rx(dut, prog, core)
     ones = (1 << rx.width) - 1
-    await rx.start()
+    await rx.start(drain=False)
+    for d in (0x12, 0x34, 0x56, 0x78):                          # UR-C11: FIFO B overflow
+        await rx.send("frame", d & ones)
+    for _ in range(4 - FB_DEPTH):
+        rx.sb.exp.pop()                                         # the newest words are dropped
+    st, lv = await rx.win.status(), await rx.win.levels()
+    assert st["fb_ovr"], "UR-C11: FB_OVR not set after 4 frames into a 2-word FIFO B"
+    assert lv["fb"] == FB_DEPTH, f"UR-C11: FIFO B holds {lv['fb']} words"
+    rx.start_drain()
+    await wait_empty(rx.tb, rx.sb, int(4 * rx.fmt.bits * rx.bit), int(rx.bit))
+    await clear_errors(rx.win)
     for d in data_corners(rx.width):                            # UR-C1, exact baud
         await rx.send("frame", d)
     for err in (-0.025, 0.025):                                 # UR-C3, at the claimed limits
@@ -363,4 +401,53 @@ async def test_uart_rx_directed(dut, prog, core):
     await rx.send("frame", 0x3C & ones)
     await rx.send("break", low=2 * rx.fmt.bits, gap="long")     # UR-C6, then back to normal
     await rx.send("frame", 0xC3 & ones)
+    for g in ((1, 0.1, 0.1), (rx.fmt.bits - 2, 0.8, 0.1), (rx.fmt.bits - 1, 0.2, 0.1)):
+        await rx.send("noisy", 0x00, low=g)                     # UR-C10: early in d0, late in d7, the stop bit
+        await rx.send("noisy", ones, low=g)
     await rx.end()
+
+
+MARGIN_STEPS = [0.03, 0.035, 0.04, 0.045, 0.05, 0.055, 0.06, 0.065, 0.07]
+
+
+@cocotb.test()
+@cocotb.parametrize(prog=RX_PROGRAMS, core=CORES)
+async def test_uart_rx_margin(dut, prog, core):
+    """Characterization (UR-C9): the baud error at which reception breaks, on each
+    side, from 3 % up in 0.5 % steps; must be beyond the +-2.5 % of UR-C3. After
+    the failing frames, reception must work normally again."""
+    rx = Rx(dut, prog, core)
+    ones = (1 << rx.width) - 1
+    await rx.start(drain=False)
+
+    async def decodes(err):
+        for d in (0, ones, 0x55 & ones):
+            await rx.drv.frame(rx.fmt.build(d), rx.fmt.bits, err)
+            await rx.drv.idle(2 * rx.bit_ns)
+            words = []
+            while (w := await rx.win.pop_b()) is not None:
+                words.append(w)
+            if words != [(d, False)]:
+                rx.tb.log.info("baud error %+.1f %%: 0x%02X received as %s", 100 * err, d, words)
+                return False
+        return True
+
+    async def flush():                                          # words of a broken frame
+        await rx.drv.idle(2 * rx.fmt.bits * rx.bit_ns)
+        while await rx.win.pop_b() is not None:
+            pass
+
+    limits = {}
+    for sign in (1, -1):
+        await flush()
+        limits[sign] = 0.025
+        for e in MARGIN_STEPS:
+            if not await decodes(sign * e):
+                break
+            limits[sign] = e
+    rx.tb.log.info("baud margin: decodes up to %+.1f %% and %+.1f %%", 100 * limits[1], -100 * limits[-1])
+    await flush()
+    await clear_errors(rx.win)
+    assert await decodes(0), "UR-C9: no normal reception after the failing frames"
+    assert min(limits.values()) >= 0.03, "UR-C9: the margin is not beyond 2.5 %"
+    await rx.tb.finish([rx.core])
