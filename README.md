@@ -64,7 +64,7 @@ for the blocks and their status.
 | `src/` | RTL: the hardened Tiny Tapeout top (placeholder for now), the integrated top in `src/tt_um_protocol_emulator/`, and one directory per block, `src/<block>/` |
 | `test/` | top-level cocotb test of the Tiny Tapeout top ([test/README.md](test/README.md)) |
 | `verification/` | unit tests, formal, regressions, hardening probes, Docker image ([verification/README.md](verification/README.md)) |
-| `scripts/` | block checks (frontend, lint, area) and local hardening |
+| `scripts/` | block checks (frontend, lint, area), local hardening and equivalence check |
 | `docs/` | Tiny Tapeout datasheet ([docs/info.md](docs/info.md)), [workflow guide](docs/WORKFLOWS.md), [toolchain](docs/toolchain.md) and project documentation |
 | `software/` | ISA, assembler and programs |
 | `flows/` | ASIC implementation and tool-flow configuration |
@@ -110,6 +110,7 @@ Inside `pe-verif`, from the repo root. Step-by-step guide for every flow
 | Top-level cocotb test | `make -C test -B` (Verilator), `make -C test -B SIM=icarus`; on the host: `verification/docker/pe-shell.sh make -C test -B` |
 | Local hardening (Tiny Tapeout IHP flow: harden, precheck, gate-level test, ~1 h 20 min) | `scripts/harden_local.sh` |
 | Harden one block via its probe top | `scripts/harden_local.sh --probe <block>` ([verification/probes/](verification/probes/README.md)) |
+| Equivalence check, RTL vs synthesis netlist of a LibreLane run (under a minute) | `scripts/lec.py <run dir>`, e.g. `scripts/lec.py runs/wokwi` after local hardening |
 | Unit tests, formal, regressions | see [verification/README.md](verification/README.md) |
 
 **Waveforms:** the top-level test writes `test/tb.fst`; open it with
