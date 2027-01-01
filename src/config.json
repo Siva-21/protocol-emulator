@@ -136,6 +136,12 @@
   "//": "RTL simulation (test/Makefile) keeps the behavioural models.",
   "VERILOG_DEFINES": ["PE_USE_CELLS"],
 
+  "//": "Keep I/O pad cells out of the core. LibreLane gives ABC the pad library next to the",
+  "//": "standard cells and nothing excludes it: in gds run 53152127926 synthesis buffered one",
+  "//": "internal net with sg13cmos5l_IOPadOut16mA, and global placement stopped on it",
+  "//": "(RSZ-2001, failed bnet construction for _47564_/pad).",
+  "EXTRA_EXCLUDED_CELLS": ["sg13cmos5l_IOPad*"],
+
   "//": "Setup repair after global routing: the first full run missed 20 ns at nom_slow",
   "//": "(SRAM A_DOUT -> main core, PD plan S6) and nothing repaired it after routing.",
   "RUN_POST_GRT_RESIZER_TIMING": true,
