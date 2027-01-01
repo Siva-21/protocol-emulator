@@ -11,6 +11,7 @@
 //   main_ss                    top: local decode, t_rdata mux, instances
 //   ├── u_core  mc_core        control, decode, register file, ALU, bus master
 //   │   └── g_row[1..7].u_icg  icg, one clock gate per register-file row
+//   │   └── u_breq_icg         icg, chip-bus request register
 //   ├── u_sram  sram_if        port priority mux + macro instance
 //   │   └── u_mem  RM_IHPSG13_1P_512x16_c2_bm_bist
 //   └── u_crc   crc_bs         CRC + bit-stream unit, registers 0x1C10-0x1C19
@@ -28,7 +29,7 @@
 // HALT / IRQ instruction executes; crc_idle_o = WAIT bit 13, bs_valid_o =
 // WAIT bit 15 (A-CHG-7).
 //
-// Flops: 278 (core 130, CRC block 147, rsel_q 1) plus the SRAM macro.
+// Flops: 312 (core 164, CRC block 147, rsel_q 1) plus the SRAM macro.
 // -----------------------------------------------------------------------------
 
 `default_nettype none

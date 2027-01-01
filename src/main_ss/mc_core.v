@@ -17,11 +17,16 @@
 //     discarded (D-MC-13).
 //   - 9-bit pc, wraps modulo 512; JAL links {7'b0, pc + 1} (D-MC-3).
 //   - SHI type 3 = SRA (D-MC-1); SYS fn 4..63 = NOP (D-MC-2).
+//   - Chip-bus requests are registered: the first EXEC clock captures the
+//     request and stalls, the next ones drive it from flops until accepted. One
+//     extra clock per chip-bus load / store; cuts the path SRAM A_DOUT -> address
+//     adder -> sysbus -> target. The request is dropped if the host takes the
+//     held instruction (irv = 0) or mc_run falls, so nothing is sent twice.
 //   - Register file r1-r7 in flops (D-MC-6), each row on its own gated clock
 //     (icg, D-MC-14). One write port, two read ports; r0 reads 0.
 //
-// Flops: 130 (pc 9, irv 1, ldp_v 1, ldp_rd 3, ldp_src 2, ldp_byte 1,
-// ldp_bsel 1, r1-r7 112).
+// Flops: 164 (pc 9, irv 1, ldp_v 1, ldp_rd 3, ldp_src 2, ldp_byte 1,
+// ldp_bsel 1, breq_v 1, breq_dir 1, breq_addr 16, breq_wdata 16, r1-r7 112).
 // -----------------------------------------------------------------------------
 
 `default_nettype none
@@ -74,6 +79,10 @@ module mc_core (
   reg [1:0] ldp_src;    // 0 SRAM, 1 CRC block, 2 chip bus
   reg       ldp_byte;
   reg       ldp_bsel;
+  reg        breq_v;       // breq_* hold the chip-bus request of the instruction in EXEC
+  reg        breq_dir;     // 1 = write
+  reg [15:0] breq_addr;
+  reg [15:0] breq_wdata;
 
   wire st_wb    =  ldp_v;
   wire st_halt  = ~ldp_v & ~mc_run_i;
@@ -140,7 +149,7 @@ module mc_core (
 
   wire stall = st_exec & ( (to_sram & ~port_free_i)
                          | (to_crc  & (h_crc_i | crc_wt))
-                         | (to_bus  & ~(is_store ? m_wready_i : m_rready_i))
+                         | (to_bus  & ~(breq_v & (breq_dir ? m_wready_i : m_rready_i)))
                          | (c_wait  & (hit == 16'd0)) );
   wire go    = st_exec & ~stall;
   wire redir = go & (taken | c_jmp | c_jal | c_jr);
@@ -184,10 +193,14 @@ module mc_core (
   assign cwe_o     = is_store;
   assign coff_o    = ea[3:0];
   assign cwdata_o  = B;
-  assign m_req_o   = st_exec & to_bus;      // also while not accepted
-  assign m_dir_o   = is_store;
-  assign m_addr_o  = ea;
-  assign m_wdata_o = B;
+  assign m_req_o   = st_exec & breq_v;      // also while not accepted
+  assign m_dir_o   = breq_dir;
+  assign m_addr_o  = breq_addr;
+  assign m_wdata_o = breq_wdata;
+
+  // Chip-bus request register. breq_v survives only while the same instruction
+  // stays in EXEC: irv_n = 0 when the host reads the SRAM or overwrites this word.
+  wire breq_v_n = st_exec & to_bus & stall & irv_n;
 
   // ---------------------------------------------------------------------------
   // Results and register write (§5.5)
@@ -242,6 +255,24 @@ module mc_core (
   endgenerate
 
   // ---------------------------------------------------------------------------
+  // Chip-bus request fields, on one gated clock. Enabled by any load / store
+  // (is_mem, not to_bus: the address adder stays out of the clock-gate enable).
+  // ---------------------------------------------------------------------------
+  wire breq_gclk;
+  icg u_breq_icg (.clk(clk), .en(st_exec & is_mem & ~breq_v), .gclk(breq_gclk));
+  always @(posedge breq_gclk or negedge rst_n) begin
+    if (!rst_n) begin
+      breq_dir   <= 1'b0;
+      breq_addr  <= 16'd0;
+      breq_wdata <= 16'd0;
+    end else begin
+      breq_dir   <= is_store;
+      breq_addr  <= ea;
+      breq_wdata <= B;
+    end
+  end
+
+  // ---------------------------------------------------------------------------
   // Control registers: all reset to 0
   // ---------------------------------------------------------------------------
   always @(posedge clk or negedge rst_n) begin
@@ -253,6 +284,7 @@ module mc_core (
       ldp_src  <= 2'd0;
       ldp_byte <= 1'b0;
       ldp_bsel <= 1'b0;
+      breq_v   <= 1'b0;
     end else begin
       pc       <= pc_n;
       irv      <= irv_n;
@@ -261,6 +293,7 @@ module mc_core (
       ldp_src  <= ldp_src_n;
       ldp_byte <= c_ldb;
       ldp_bsel <= ea[0];
+      breq_v   <= breq_v_n;
     end
   end
 
