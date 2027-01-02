@@ -75,7 +75,7 @@ the CRC + bit-stream unit (0x1C10-0x1C19). Spec:
 | File | Contents | Flops |
 |---|---|---|
 | `main_ss.v` | Top: host request classification, target ready/rdata (`rsel_q`), CRC-block access mux | 1 |
-| `mc_core.v` | Core: control (`pc`, `irv`, pending load), decode, ALU, register file r1-r7, bus master | 130 |
+| `mc_core.v` | Core: control (`pc`, `irv`, pending load), decode, ALU, register file r1-r7, bus master with registered request (one extra clock per chip-bus load / store) | 164 |
 | `sram_if.v` | SRAM port priority (host > data > fetch) and the `RM_IHPSG13_1P_512x16_c2_bm_bist` instance | 0 |
 | `crc_bs.v` | CRC LFSR, bit-stream stuffing / destuffing / NRZI / packer, OUT, read register | 147 |
 | `main_ss.f` | Filelist (the SRAM macro model is in the PDK, not listed) | |
@@ -175,7 +175,7 @@ wiring (SIG, WAIT, strobes, ticks, IRQ, IN/IN_R, pad sources) is not here
 
 - host_link and sys_ctrl not yet simulated. Both synthesize in Yosys 0.9:
   host_link 48 flops, sys_ctrl 30 flops.
-- main_ss: 278 flops + 7 clock-gate latches + SRAM macro; about 37.6k um^2
+- main_ss: 312 flops + 8 clock-gate latches + SRAM macro; about 37.6k um^2
   in `scripts/block_area.sh` (spec estimate 33.6k, budget 32k). A directed
   Icarus test (not yet in the repo) matches the Appendix B scenarios T1-T13
   clock by clock and the CRC-8/16/32/5 check values. Not yet compared with

@@ -17,11 +17,13 @@
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
-  "//": "25 ns = 40 MHz, accepted 23 Dec 2026: the lower fallback PD plan C2 allows",
-  "//": "(architecture 1.0: 50 MHz target, 48 or 40 MHz functionally the same). Runs at",
-  "//": "20 ns missed setup at nom_slow by 1.2-3.7 ns on SRAM A_DOUT -> main core; 48 MHz",
-  "//": "(20.83 ns) would not cover that. Run 51241207635 met 40 MHz (Fmax 41.9 MHz slow).",
-  "CLOCK_PERIOD": 25,
+  "//": "20 ns = 50 MHz, the architecture 1.0 target, back from the 25 ns / 40 MHz fallback",
+  "//": "of 23 Dec 2026 (PD plan C2; run 51241207635 met 40 MHz, Fmax 41.9 MHz slow). Runs at",
+  "//": "20 ns missed setup at nom_slow by 1.2-3.7 ns from SRAM A_DOUT; a local run without the",
+  "//": "bus request register missed by 1.417 ns, all 92 paths over the chip bus into the",
+  "//": "sub-core pairs. mc_core now registers that request. Post-layout 50 MHz with it is",
+  "//": "not confirmed yet.",
+  "CLOCK_PERIOD": 20,
 
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
   "//": "Hold margins 0.1 / 0.1 (were 0.1 / 0.05, then 0.15 / 0.15). At 0.15 / 0.15 (run",
@@ -133,6 +135,12 @@
   "//": "4-5 ns clock insertion delay and hold failures at every corner. Same behaviour;",
   "//": "RTL simulation (test/Makefile) keeps the behavioural models.",
   "VERILOG_DEFINES": ["PE_USE_CELLS"],
+
+  "//": "Keep I/O pad cells out of the core. LibreLane gives ABC the pad library next to the",
+  "//": "standard cells and nothing excludes it: in gds run 53152127926 synthesis buffered one",
+  "//": "internal net with sg13cmos5l_IOPadOut16mA, and global placement stopped on it",
+  "//": "(RSZ-2001, failed bnet construction for _47564_/pad).",
+  "EXTRA_EXCLUDED_CELLS": ["sg13cmos5l_IOPad*"],
 
   "//": "Setup repair after global routing: the first full run missed 20 ns at nom_slow",
   "//": "(SRAM A_DOUT -> main core, PD plan S6) and nothing repaired it after routing.",
