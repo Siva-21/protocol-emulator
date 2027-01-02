@@ -9,6 +9,8 @@ One folder per block, `src/<block>/`, with the file list `src/<block>/<block>.f`
 the blocks through these lists. The Tiny Tapeout top, the one `info.yaml` names
 and the one that gets hardened, is `tt_um_protocol_emulator/tt_um_protocol_emulator.v`.
 
+`src/models/` is the exception: Python reference models, no RTL ([README](models/README.md)).
+
 ## Tiny Tapeout top
 
 Integrated top `tt_um_protocol_emulator/tt_um_protocol_emulator.v`, file list
