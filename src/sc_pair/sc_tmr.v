@@ -102,6 +102,8 @@ module sc_tmr #(
   end
 
   // ---- T1 fraction (ext kept on restart, cleared by SOFT_RESET)
+  // Updated at every period end, FRAC = 0 included: acc then holds and ext clears,
+  // so a carry never outlives the period it stretches (KAN-45).
   generate
     if (IS_T1 != 0) begin : g_frac
       reg       ext_q;
@@ -114,7 +116,7 @@ module sc_tmr #(
         end else if (srst) begin
           ext_q <= 1'b0;
           acc   <= 8'd0;
-        end else if (!restart && mp && frac != 8'd0) begin
+        end else if (!restart && mp) begin
           ext_q <= sum[8];
           acc   <= sum[7:0];
         end

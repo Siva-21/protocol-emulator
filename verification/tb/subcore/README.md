@@ -87,6 +87,8 @@ stimulus and checks of each test.
 | | `test_bus` | bus reads/writes reach SC0, SC1 and the pin layer; unmapped addresses refused |
 | | `test_load` | load, start (`CTRL.RUN` or `run_i`) and halt on either sub-core; an SVA failure fails the test |
 | | `test_load_split` | an `sc0` program with `.split 24`: `sc1` is loaded (borrowed rows) but stays halted; an `sc2` Image is refused |
+| [protocols/timer/test_timer.py](protocols/timer/test_timer.py): T1 itself, read over the debug window | `test_t1_fraction` | 256 periods take exactly 256 x (PER + 1) + FRAC clocks |
+| | `test_t1_fraction_off` | T1_FRAC set to 0 without a SOFT_RESET: every later period is PER + 1, also after a carry (KAN-45) |
 | [protocols/uart/test_uart.py](protocols/uart/test_uart.py) ([testplan](protocols/uart/uart_testplan.md)) | `test_uart_tx`, `test_uart_rx` | random: data, lengths, feed, baud error, jitter, errors from the seed |
 | | `test_uart_tx_directed`, `test_uart_rx_directed` | directed: data corners, every frame format, ±2.5 % baud, each error case once, glitches inside frames, FIFO A / FIFO B overflow |
 | | `test_uart_rx_margin` | characterization: the baud error at which RX breaks (measured ±5.5 %) |
